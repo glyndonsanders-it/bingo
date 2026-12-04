@@ -5,7 +5,8 @@ const BASE = process.env.BASE || 'http://localhost:3000';
 const N = Number(process.env.PLAYERS) || 300;
 const MARK_WINDOW_MS = Number(process.env.MARK_WINDOW_MS) || 30000;
 const PHOTOS = Number(process.env.PHOTOS ?? 6); // photos each player uploads (~60 KB each)
-const fakeJpeg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), require('crypto').randomBytes(60 * 1024)]);
+const PHOTO_KB = Number(process.env.PHOTO_KB) || 60;
+const fakeJpeg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), require('crypto').randomBytes(PHOTO_KB * 1024)]);
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))] : 0; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const call = (s, ev, d) => new Promise((res) => { const t = Date.now(); s.timeout(20000).emit(ev, d, (err, r) => res({ ms: Date.now() - t, r: err ? { ok: false, error: String(err) } : r })); });
@@ -47,7 +48,7 @@ const call = (s, ev, d) => new Promise((res) => { const t = Date.now(); s.timeou
 
   const markMs = [];
   const upMs = [];
-  let markFail = 0, upFail = 0;
+  let markFail = 0, upFail = 0, upFull = 0;
   const tm = Date.now();
   await Promise.all(players.map(async (p, i) => {
     const cells = p.card.map((c, j) => (c.f ? -1 : j)).filter((j) => j >= 0).sort(() => Math.random() - 0.5);
@@ -57,7 +58,9 @@ const call = (s, ev, d) => new Promise((res) => { const t = Date.now(); s.timeou
       if (withPhoto) {
         const t = Date.now();
         const res = await fetch(BASE + '/api/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-player-token': p.token, 'x-cell': String(cell) }, body: fakeJpeg() }).catch(() => null);
-        if (res && res.ok) upMs.push(Date.now() - t); else upFail++;
+        if (res && res.ok) upMs.push(Date.now() - t);
+        else if (res && res.status === 507) upFull++; // storage limit reached: photo stays on the phone
+        else upFail++;
       }
       const { ms, r } = await call(p.s, 'player:mark', { cell, name: `Friend ${cell}`, photo: withPhoto });
       if (r.ok) markMs.push(ms); else markFail++;
@@ -69,7 +72,7 @@ const call = (s, ev, d) => new Promise((res) => { const t = Date.now(); s.timeou
   const toCheck = last.winners.filter((w) => w.status === 'pending');
   for (const w of toCheck) { const { ms, r } = await call(host, 'host:verify', { playerId: w.playerId, ok: true }); if (r.ok) verMs.push(ms); }
   if (toCheck.length) console.log(`host checks: ${verMs.length}/${toCheck.length} cards confirmed · p95 ${pct(verMs, 95)}ms max ${Math.max(...verMs)}ms`);
-  if (PHOTOS) console.log(`photos: ${upMs.length} uploaded, ${upFail} failed · p50 ${pct(upMs, 50)}ms p95 ${pct(upMs, 95)}ms max ${Math.max(...upMs)}ms`);
+  if (PHOTOS) console.log(`photos: ${upMs.length} uploaded, ${upFull} kept on phones (storage limit), ${upFail} failed · p50 ${pct(upMs, 50)}ms p95 ${pct(upMs, 95)}ms max ${Math.max(...upMs)}ms`);
   await sleep(1500);
   const winners = last.confirmed;
   console.log(`host view: ${last.playerCount} players, ${last.onlineCount} online, all cards full: ${last.players.every((p) => p.filled === 25)}, winners ${winners} (${last.winMode})`);
@@ -80,7 +83,7 @@ const call = (s, ev, d) => new Promise((res) => { const t = Date.now(); s.timeou
   const after = sample ? (await fetch(`${BASE}/photo/${room.code}/${sample.playerId}/${sample.cell}.jpg?k=${room.hostKey}`)).status : 0;
   if (PHOTOS) console.log(`end of game: sample photo ${before} before → ${after} after (deleted)`);
   console.log(`traffic: host got ${hostMsgs} updates (avg ${Math.round(hostBytes / Math.max(1, hostMsgs) / 1024)} KB); phones got ${roomMsgs} lobby updates + ${fxMsgs} event messages in total`);
-  const pass = players.length === N && !joinFail && !markFail && !upFail && last.playerCount === N && winners === N && pct(markMs, 95) < 1000 && (!PHOTOS || (before === 200 && after === 404));
+  const pass = players.length === N && !joinFail && !markFail && !upFail && last.playerCount === N && winners === N && pct(markMs, 95) < 1000 && (!PHOTOS || !upMs.length || (before === 200 && after === 404));
   players.forEach((p) => p.s.close());
   host.close();
   console.log(pass ? 'LOAD TEST PASSED' : 'LOAD TEST FAILED');

@@ -22,6 +22,9 @@ const MAX_TITLE = 40;
 const MAX_NAME = 24;
 const PHOTO_DIR = path.join(DATA_DIR, 'photos'); // temporary: wiped when a game ends
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
+// Safety limit for all uploaded photos together (they're temporary). When reached, new photos simply stay on
+// players' phones and the game carries on. Set PHOTO_BUDGET_MB to match the server's disk (e.g. a 0.5 GB volume).
+const PHOTO_BUDGET = (Number(process.env.PHOTO_BUDGET_MB) || 400) * 1024 * 1024;
 fs.mkdirSync(PHOTO_DIR, { recursive: true });
 
 // ───────────────────────── Database ─────────────────────────
@@ -283,6 +286,7 @@ function hostView(r) {
     stopAfter: r.stop_after,
     confirmed: win.filter((w) => w.place).length,
     photoCount: q.countPhotos.get(r.code).c,
+    photoStoragePct: Math.round((photoBytes / PHOTO_BUDGET) * 100),
     displayKey: r.display_key,
     showPhotos: !!r.show_photos,
     prompts: r.prompts,
@@ -358,12 +362,20 @@ app.get('/api/rooms/:code', (req, res) => {
 // ── Temporary photo session ──
 // Photos are uploaded during a game so the host can see them, and deleted from the server when the game ends.
 const photoPath = (code, pid, cell) => path.join(PHOTO_DIR, code, `${pid}_${cell}.jpg`);
+let photoBytes = 0; // running total of stored photos (recounted at start-up)
+const sizeOf = (f) => { try { return fs.statSync(f).size; } catch (e) { return 0; } };
+function dirBytes(d) {
+  try { return fs.readdirSync(d).reduce((n, f) => n + sizeOf(path.join(d, f)), 0); } catch (e) { return 0; }
+}
 function purgePhotos(code) {
+  photoBytes = Math.max(0, photoBytes - dirBytes(path.join(PHOTO_DIR, code)));
   fs.rmSync(path.join(PHOTO_DIR, code), { recursive: true, force: true });
   q.dropRoomPhotoFlags.run(code);
 }
 function deletePhoto(code, pid, cell) {
-  fs.rmSync(photoPath(code, pid, cell), { force: true });
+  const f = photoPath(code, pid, cell);
+  photoBytes = Math.max(0, photoBytes - sizeOf(f));
+  fs.rmSync(f, { force: true });
 }
 // Safety net: remove photo folders of ended, missing or day-old rooms.
 function sweepPhotos() {
@@ -374,6 +386,7 @@ function sweepPhotos() {
   }
 }
 sweepPhotos();
+photoBytes = fs.readdirSync(PHOTO_DIR).reduce((n, d) => n + dirBytes(path.join(PHOTO_DIR, d)), 0);
 setInterval(sweepPhotos, 3600e3).unref();
 
 app.post('/api/photo', express.raw({ type: () => true, limit: MAX_PHOTO_BYTES }), (req, res) => {
@@ -386,8 +399,20 @@ app.post('/api/photo', express.raw({ type: () => true, limit: MAX_PHOTO_BYTES })
   if (!card || !Number.isInteger(cell) || cell < 0 || cell >= card.length || card[cell].f) return res.status(400).json({ error: 'Not a square on your card' });
   const buf = req.body;
   if (!Buffer.isBuffer(buf) || buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8) return res.status(400).json({ error: 'Send a JPEG photo' });
-  fs.mkdirSync(path.join(PHOTO_DIR, r.code), { recursive: true });
-  fs.writeFileSync(photoPath(r.code, p.id, cell), buf);
+  const f = photoPath(r.code, p.id, cell);
+  const old = sizeOf(f);
+  const full = { error: 'Photo storage is full — your photo stays on your phone', full: true };
+  if (photoBytes - old + buf.length > PHOTO_BUDGET) return res.status(507).json(full);
+  try {
+    fs.mkdirSync(path.join(PHOTO_DIR, r.code), { recursive: true });
+    fs.writeFileSync(f, buf);
+  } catch (e) {
+    fs.rmSync(f, { force: true });
+    photoBytes -= old;
+    log(r.code, `photo not stored: ${e.code || e.message}`);
+    return res.status(507).json(full); // e.g. disk full — the game carries on
+  }
+  photoBytes += buf.length - old;
   const t = now();
   if (!q.setPhotoFlag.run(t, p.id, cell).changes) q.insertPhotoOnly.run(p.id, cell, t);
   const pr = progressOf(card, marksMap(p.id));

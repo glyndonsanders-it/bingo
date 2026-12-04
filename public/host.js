@@ -341,6 +341,10 @@
     zip.href = `/api/rooms/${code}/photos.zip?k=${encodeURIComponent(key)}`;
     zip.hidden = !s.photoCount;
     $('#photoCount').textContent = s.photoCount ? `${s.photoCount} photo${s.photoCount === 1 ? '' : 's'} so far` : '';
+    $('#storageNote').hidden = !(s.photoStoragePct >= 90);
+    $('#storageNote').textContent = s.photoStoragePct >= 100
+      ? '📦 Photo storage is full. New photos stay on players’ phones (the game is not affected). Download the photos now; ending a game frees the space.'
+      : `📦 Photo storage is ${s.photoStoragePct}% full. When it’s full, new photos stay on players’ phones.`;
     $('#sPlayers').textContent = s.playerCount;
     $('#sOnline').textContent = s.onlineCount;
     const bo = s.winMode === 'blackout';

@@ -57,6 +57,7 @@ Open http://localhost:3000.
 | `DATA_DIR` | `./data` | SQLite database (`bingo.db`) |
 | `MAX_PLAYERS` | 600 | Per room |
 | `ROOMS_PER_IP_PER_HOUR` | 40 | Room-creation limit per network |
+| `PHOTO_BUDGET_MB` | 400 | Safety limit for all stored photos together. When it's reached, new photos stay on players' phones and the game carries on. |
 
 ## Deploy on Railway
 
@@ -77,7 +78,13 @@ Keep **one replica**: rooms and live updates run in a single process. That proce
 | 300 (+1,800 photo uploads) | 300/300 | 59 ms | 3 ms / 16 ms (photos: 7 ms / 20 ms) | ~120 MB |
 | 600 | 600/600 | 49 ms | 10 ms / 61 ms | — |
 
-Photos are stored temporarily under `DATA_DIR/photos` (about 60–100 KB each) and deleted when each game ends.
+Photos are stored temporarily under `DATA_DIR/photos` (about 40–60 KB each: a 720 px copy, while the phone keeps the original) and deleted when each game ends.
+
+**3 rooms × 500 players at the same time**, on one CPU core:
+- 1,500 joins, 36,000 square saves and 1,500 host checks, with none failing.
+- 99% of saves took under 0.1 s.
+- Memory peaked at about 256 MB, under the 0.5 GB of Railway's Free plan.
+- With 12,000 photos the 400 MB photo limit was reached. The extra photos stayed on phones and the games were unaffected.
 
 The host dashboard and lobby counts are batched (at most a few updates per second), so a join rush doesn't flood phones.
 

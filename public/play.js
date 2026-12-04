@@ -21,6 +21,7 @@
   let origPhoto = '';
   let photoFirst = false; // the picker was opened straight from tapping an empty square
   const pendingUpload = {}; // cell -> true while a photo still has to reach the server
+  let storageNoted = false;
   let connectedOnce = false;
 
   // ── Photos live on this phone only (IndexedDB) ──
@@ -274,10 +275,16 @@
     const src = photos[cell];
     if (!src) { delete pendingUpload[cell]; return true; }
     try {
-      const blob = await shrink(src, 960, 0.78);
+      const blob = await shrink(src, 720, 0.72); // the full-size original stays on this phone
       const r = await fetch('/api/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-player-token': token, 'x-cell': String(cell) }, body: blob });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
+        if (r.status === 507) {
+          // server's photo storage is full: the photo stays on this phone, the square still counts
+          delete pendingUpload[cell];
+          if (!storageNoted) { storageNoted = true; toast('📸 Photo saved on your phone (the photo wall is full)'); }
+          return true;
+        }
         if (r.status >= 400 && r.status < 500) { delete pendingUpload[cell]; toast(j.error || 'Photo not shared with the host', true); }
         return false;
       }
