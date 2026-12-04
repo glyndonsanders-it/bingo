@@ -88,9 +88,9 @@ body>#celebrate,body>#fsBtn{position:fixed}
 :root[data-party="fun"] .names span:nth-child(4n+3){transform:rotate(3deg)}
 :root[data-party="fun"] #liveV{grid-template-areas:"tag tag rule rule join join" "wall wall wall wall win win"}
 :root[data-party="fun"] .panelb{border-radius:3vmin;background:rgba(255,255,255,.16)}
-:root[data-party="fun"] .wall figure{background:#fff;padding:.9vmin .9vmin 4.6vmin;border-radius:.6vmin;transform:rotate(-2deg);overflow:visible}
+:root[data-party="fun"] .wall figure{background:#fff;padding:.8vmin .8vmin 0;border-radius:.6vmin;transform:rotate(-2deg)}
 :root[data-party="fun"] .wall figure:nth-child(even){transform:rotate(2deg)}
-:root[data-party="fun"] .wall figcaption{background:none;color:var(--ink);bottom:.4vmin;font-size:1.7vmin}
+:root[data-party="fun"] .wall figcaption{background:none;color:var(--ink)}
 :root[data-party="fun"] .wl li{border-radius:999px}
 :root[data-party="fun"] .wl li .o{border-radius:999px}
 :root[data-party="fun"] #celebrate{background:rgba(123,47,247,.9)}
@@ -170,7 +170,7 @@ body>#celebrate,body>#fsBtn{position:fixed}
 :root[data-party="youth"] .wl li{border:2px solid var(--hi)}
 :root[data-party="youth"] .wl li:nth-child(odd){transform:rotate(-1deg)}
 :root[data-party="youth"] .wl li:nth-child(even){transform:rotate(1deg)}
-:root[data-party="youth"] .wall figure{border:.5vmin solid var(--hi)}
+:root[data-party="youth"] .wall figure{border:.4vmin solid var(--hi)}
 :root[data-party="youth"] .wall figure:nth-child(odd){transform:rotate(-2deg)}
 :root[data-party="youth"] .wall figure:nth-child(even){transform:rotate(2deg);border-color:var(--band)}
 :root[data-party="youth"] #celebrate{background:rgba(11,8,32,.92)}

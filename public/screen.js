@@ -31,7 +31,7 @@
   });
   socket.on('fx', (fx) => {
     if (fx.type === 'photo') {
-      photos = [fx].concat(photos.filter((p) => !(p.playerId === fx.playerId && p.cell === fx.cell))).slice(0, 24);
+      photos = [fx].concat(photos.filter((p) => !(p.playerId === fx.playerId && p.cell === fx.cell))).slice(0, WALL_MAX);
       renderWall(fx);
     }
     if (fx.type === 'claim' && fx.pending) ping(`🔔 ${fx.name} called ${fx.kind === 'blackout' ? 'BLACKOUT' : 'BINGO'}! Checking their card…`);
@@ -94,13 +94,70 @@
   function renderWall(fresh) {
     const el = $('#wall');
     if (!S || !S.showPhotos) { el.innerHTML = ''; return; }
-    el.innerHTML = photos.slice(0, 15).map((p) => {
+    if (fresh) wallPage = 0; // a new photo jumps to the front
+    const per = pageSize();
+    const pages = Math.max(1, Math.ceil(photos.length / per));
+    if (wallPage >= pages) wallPage = 0;
+    $('#wallH').textContent = pages > 1 ? `Photo wall · ${wallPage + 1}/${pages}` : 'Photo wall';
+    el.innerHTML = photos.slice(wallPage * per, wallPage * per + per).map((p) => {
       const cap = `${p.player}${p.with ? ' with ' + p.with : ''} — ${p.prompt}`;
       const src = `/photo/${S.code}/${encodeURIComponent(p.playerId)}/${p.cell}.jpg?d=${encodeURIComponent(key)}&v=${p.at}`;
       const isNew = fresh && fresh.playerId === p.playerId && fresh.cell === p.cell;
-      return `<figure class="${isNew ? 'new' : ''}"><img src="${esc(src)}" alt="${esc(cap)}"><figcaption>${esc(cap)}</figcaption></figure>`;
+      return `<figure class="${isNew ? 'new' : ''}"><div class="pic"><img src="${esc(src)}" alt="${esc(cap)}"></div><figcaption>${esc(cap)}</figcaption></figure>`;
     }).join('') || '<p class="empty">Photos will appear here as people snap them.</p>';
+    fitWall(Math.min(per, photos.length));
   }
+  // Auto-grid: for n photos, try every column count and keep the one with the biggest tiles, so the wall fills
+  // its panel and nothing overlaps (sized in pixels, which also suits iPad Safari). Photos are never cropped.
+  // When there are more photos than fit at a comfortable size, the wall pages through them every 8 seconds.
+  const WALL_MAX = 60;
+  let wallPage = 0;
+  const vmin = () => Math.min(innerWidth, innerHeight);
+  function layoutFor(n) {
+    const el = $('#wall');
+    const W = el.clientWidth;
+    const H = el.clientHeight;
+    if (!W || !H || !n) return null;
+    const gap = vmin() * 0.012;
+    const capH = vmin() * 0.06; // two-line caption under each photo
+    let best = null;
+    for (let c = 1; c <= n; c++) {
+      const r = Math.ceil(n / c);
+      const w = (W - gap * (c - 1)) / c;
+      const h = (H - gap * (r - 1)) / r;
+      const s = Math.min(w, (h - capH) / 0.8); // photo area about 5:4 (fits portrait and landscape)
+      if (!best || s > best.s) best = { s, c, r, capH };
+    }
+    return best;
+  }
+  // How many photos fit on one page while each tile stays at least ~16% of the screen's short side.
+  function pageSize() {
+    const min = vmin() * 0.16;
+    for (let n = Math.min(photos.length, 24); n > 4; n--) {
+      const b = layoutFor(n);
+      if (!b || b.s >= min) return n;
+    }
+    return Math.max(1, Math.min(photos.length, 4));
+  }
+  setInterval(() => {
+    if (!S || !S.showPhotos || S.status !== 'live' || photos.length <= pageSize()) return;
+    wallPage++;
+    renderWall();
+  }, 8000);
+  function fitWall(n) {
+    const el = $('#wall');
+    if (!el.querySelector('figure')) { el.style.gridTemplateColumns = ''; el.style.gridTemplateRows = ''; return; }
+    const best = layoutFor(n);
+    if (!best) return;
+    const capH = best.capH;
+    const tw = Math.floor(best.s);
+    const th = Math.floor(best.s * 0.8 + capH);
+    el.style.gridTemplateColumns = `repeat(${best.c}, ${tw}px)`;
+    el.style.gridTemplateRows = `repeat(${best.r}, ${th}px)`;
+    el.style.setProperty('--capfs', `${Math.max(10, Math.min(capH * 0.36, tw / 15))}px`);
+  }
+  addEventListener('resize', () => renderWall());
+  document.addEventListener('fullscreenchange', () => setTimeout(() => renderWall(), 100));
 
   // Full-screen celebration for each winner, one after another.
   const queue = [];

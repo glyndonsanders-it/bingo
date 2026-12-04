@@ -107,6 +107,7 @@ const q = {
   setPhotoFlag: db.prepare('UPDATE marks SET photo = 1, updated_at = ? WHERE player_id = ? AND cell = ?'),
   insertPhotoOnly: db.prepare("INSERT OR IGNORE INTO marks (player_id, cell, name, photo, updated_at) VALUES (?, ?, '', 1, ?)"),
   dropRoomPhotoFlags: db.prepare('UPDATE marks SET photo = 0 WHERE photo = 1 AND player_id IN (SELECT id FROM players WHERE room_code = ?)'),
+  countPhotos: db.prepare('SELECT COUNT(*) AS c FROM marks m JOIN players p ON p.id = m.player_id WHERE p.room_code = ? AND p.kicked = 0 AND m.photo = 1'),
   recentPhotos: db.prepare('SELECT m.player_id, m.cell, m.name, m.updated_at FROM marks m JOIN players p ON p.id = m.player_id WHERE p.room_code = ? AND p.kicked = 0 AND m.photo = 1 ORDER BY m.updated_at DESC LIMIT ?'),
   bingos: db.prepare('SELECT b.*, p.name, p.join_no FROM bingos b JOIN players p ON p.id = b.player_id WHERE b.room_code = ? ORDER BY b.id'),
   insertBingo: db.prepare('INSERT OR IGNORE INTO bingos (room_code, player_id, kind, at, status) VALUES (?, ?, ?, ?, ?)'),
@@ -281,6 +282,7 @@ function hostView(r) {
     verify: !!r.verify,
     stopAfter: r.stop_after,
     confirmed: win.filter((w) => w.place).length,
+    photoCount: q.countPhotos.get(r.code).c,
     displayKey: r.display_key,
     showPhotos: !!r.show_photos,
     prompts: r.prompts,
@@ -396,6 +398,59 @@ app.post('/api/photo', express.raw({ type: () => true, limit: MAX_PHOTO_BYTES })
   if (r.show_photos) io.to(`screen:${r.code}`).emit('fx', photoFx);
   pushHost(r.code);
   res.json({ ok: true, v: t });
+});
+
+// Host-only: every uploaded photo of the room in one .zip (no compression — JPEGs don't shrink),
+// named "001-Ana-with-Ben-Has a pet.jpg". Lets the host keep the photos before the game ends and deletes them.
+const zlib = require('zlib');
+function dosTime(d) {
+  return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+}
+const fileSafe = (s) => String(s || '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+app.get('/api/rooms/:code/photos.zip', async (req, res) => {
+  const r = getRoom(req.params.code);
+  if (!r || !safeEq(r.host_key, req.query.k)) return res.sendStatus(403);
+  const players = Object.fromEntries(q.players.all(r.code).map((p) => [p.id, p]));
+  const rows = q.recentPhotos.all(r.code, 100000).filter((m) => players[m.player_id]).reverse(); // oldest first
+  const files = [];
+  for (const m of rows) {
+    const f = photoPath(r.code, m.player_id, m.cell);
+    if (!fs.existsSync(f)) continue;
+    const p = players[m.player_id];
+    const card = p.card_json ? JSON.parse(p.card_json) : [];
+    const name = `${String(files.length + 1).padStart(3, '0')}-${fileSafe(p.name)}${m.name ? '-with-' + fileSafe(m.name) : ''}-${fileSafe(card[m.cell] ? card[m.cell].t : 'square ' + (m.cell + 1))}.jpg`;
+    files.push({ f, name: Buffer.from(name, 'utf8'), at: new Date(m.updated_at) });
+  }
+  if (!files.length) return res.status(404).type('text').send('No photos in this room right now.');
+  res.set('Content-Type', 'application/zip');
+  res.set('Content-Disposition', `attachment; filename="bingo-${r.code}-photos.zip"`);
+  res.set('Cache-Control', 'no-store');
+  const write = (buf) => (res.write(buf) ? Promise.resolve() : new Promise((ok) => res.once('drain', ok)));
+  const central = [];
+  let offset = 0;
+  for (const it of files) {
+    const data = fs.readFileSync(it.f);
+    const crc = zlib.crc32(data) >>> 0;
+    const { time, date } = dosTime(it.at);
+    const h = Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(0, 8);
+    h.writeUInt16LE(time, 10); h.writeUInt16LE(date, 12); h.writeUInt32LE(crc, 14);
+    h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(it.name.length, 26); h.writeUInt16LE(0, 28);
+    await write(h); await write(it.name); await write(data);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(0, 10);
+    c.writeUInt16LE(time, 12); c.writeUInt16LE(date, 14); c.writeUInt32LE(crc, 16); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(data.length, 24);
+    c.writeUInt16LE(it.name.length, 28); c.writeUInt32LE(offset, 42);
+    central.push(Buffer.concat([c, it.name]));
+    offset += 30 + it.name.length + data.length;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  await write(cd);
+  res.end(end);
+  log(r.code, `host downloaded ${files.length} photos as a zip`);
 });
 
 app.get('/photo/:code/:pid/:cell.jpg', (req, res) => {
@@ -525,7 +580,7 @@ io.on('connection', (socket) => {
     let photos = [];
     if (r.show_photos && r.status === 'live') {
       const players = Object.fromEntries(q.players.all(r.code).map((p) => [p.id, p]));
-      photos = q.recentPhotos.all(r.code, 24).filter((m) => players[m.player_id]).map((m) => {
+      photos = q.recentPhotos.all(r.code, 60).filter((m) => players[m.player_id]).map((m) => {
         const p = players[m.player_id];
         const card = p.card_json ? JSON.parse(p.card_json) : [];
         return { playerId: p.id, cell: m.cell, at: m.updated_at, prompt: card[m.cell] ? card[m.cell].t : '', with: m.name, player: p.name };

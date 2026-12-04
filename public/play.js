@@ -191,13 +191,14 @@
     const g = $('#grid');
     const done = lines();
     const win = new Set(done.flat());
-    g.style.gridTemplateColumns = `repeat(${z},1fr)`;
+    g.style.gridTemplateColumns = `repeat(${z},minmax(0,1fr))`;
     g.className = 's' + z;
     g.innerHTML = ME.card.map((c, i) => {
       const m = ME.marks[i];
       const ph = photos[i];
       return `<button class="cell${c.f ? ' free' : ''}${m && m.n ? ' got' : ''}${ph ? ' has' : ''}${win.has(i) ? ' win' : ''}${pending[i] ? ' pend' : ''}" data-i="${i}"${c.f ? ' disabled' : ''}>${ph ? `<img class="ph" src="${ph}" alt="">` : ''}<span class="q">${esc(c.f ? Theme.free() : c.t)}</span>${m && m.n ? `<span class="nm">${esc(m.n)}</span>` : ''}</button>`;
     }).join('');
+    fitCells(g); // whole question visible in every square
     const f = ME.card.filter((c, i) => on(i)).length;
     const t = ME.card.length;
     const b = $('#status');
@@ -388,11 +389,10 @@
     L.push(l);
     return L;
   }
-  function cover(x, im, X, Y, W, H) {
-    const k = Math.max(W / im.width, H / im.height), w = im.width * k, h = im.height * k;
-    x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip();
+  // Whole photo, letterboxed — nothing cropped.
+  function contain(x, im, X, Y, W, H) {
+    const k = Math.min(W / im.width, H / im.height), w = im.width * k, h = im.height * k;
     x.drawImage(im, X + (W - w) / 2, Y + (H - h) / 2, w, h);
-    x.restore();
   }
   function rr(x, X, Y, W, H, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
   // One picture of the whole card with photos and names — easy to save or screenshot.
@@ -418,15 +418,29 @@
       const X = pad + (i % z) * (cs + gap), Y = head + Math.floor(i / z) * (cs + gap);
       const m = ME.marks[i];
       x.save(); rr(x, X, Y, cs, cs, 14); x.clip();
-      x.fillStyle = c.f ? T.band : T.paper; x.fillRect(X, Y, cs, cs);
-      if (ims[i]) cover(x, ims[i], X, Y, cs, cs);
+      x.fillStyle = c.f ? T.band : ims[i] ? '#14163a' : T.paper; x.fillRect(X, Y, cs, cs);
       x.textAlign = c.f ? 'center' : 'left'; x.textBaseline = 'top';
-      x.font = (c.f ? '800 ' : '600 ') + fs + 'px ' + FS;
-      const L = wrap(x, c.f ? Theme.free() : c.t, cs - 20).slice(0, ims[i] ? 2 : 5);
-      if (ims[i]) { x.fillStyle = 'rgba(20,22,58,.78)'; x.fillRect(X, Y, cs, L.length * fs * 1.2 + 16); }
+      // shrink the question until all of it fits (at most ~40% of a photo square, or the whole empty square)
+      const nameH = m && m.n ? fs * 1.5 + 12 : 0;
+      const maxH = ims[i] ? cs * 0.4 : cs - 16 - nameH;
+      let qf = fs;
+      let L;
+      for (;;) {
+        x.font = (c.f ? '800 ' : '600 ') + qf + 'px ' + FS;
+        L = wrap(x, c.f ? Theme.free() : c.t, cs - 20);
+        if (L.length * qf * 1.2 <= maxH || qf <= 10) break;
+        qf--;
+      }
+      if (ims[i]) {
+        // the whole photo fits between the prompt band and the name bar
+        const top = L.length * qf * 1.2 + 16;
+        const bottom = m && m.n ? fs * 1.5 + 12 : 0;
+        contain(x, ims[i], X, Y + top, cs, cs - top - bottom);
+        x.fillStyle = 'rgba(20,22,58,.92)'; x.fillRect(X, Y, cs, top);
+      }
       x.fillStyle = ims[i] || c.f ? '#fff' : T.ink;
       if (m && m.n && !ims[i]) x.globalAlpha = 0.65;
-      L.forEach((t, j) => x.fillText(t, c.f ? X + cs / 2 : X + 10, (c.f ? Y + cs / 2 - fs / 2 : Y + 8) + j * fs * 1.2));
+      L.forEach((t, j) => x.fillText(t, c.f ? X + cs / 2 : X + 10, (c.f ? Y + cs / 2 - qf / 2 : Y + 8) + j * qf * 1.2));
       x.globalAlpha = 1;
       if (m && m.n) {
         const nh = fs * 1.5;
@@ -449,25 +463,27 @@
     const im = await loadImg(srcOverride || photos[i]);
     if (!im) return null;
     themeFonts();
+    // The whole photo at full width (never cropped), with the prompt above it and the name below it.
     const Z = 1080, cv = document.createElement('canvas');
-    cv.width = cv.height = Z;
     const x = cv.getContext('2d');
-    cover(x, im, 0, 0, Z, Z);
-    const fs = 78, lh = fs * 1.2, pad = 36;
-    x.font = '700 ' + fs + 'px ' + FS; x.textBaseline = 'top';
+    const fs = 64, lh = fs * 1.2, pad = 36;
+    x.font = '700 ' + fs + 'px ' + FS;
     const L = wrap(x, ME.card[i].t, Z - 2 * pad);
-    x.fillStyle = 'rgba(20,22,58,.78)'; x.fillRect(0, 0, Z, pad * 2 + L.length * lh);
-    x.fillStyle = '#fff'; L.forEach((t, j) => x.fillText(t, pad, pad + j * lh));
     const nm = nameOverride != null ? nameOverride : ME.marks[i] && ME.marks[i].n;
+    const head = pad * 2 + L.length * lh;
+    const ph = Math.round(im.height * (Z / im.width));
+    const foot = nm ? Math.round(fs * 1.3 + pad * 2) : 0;
+    cv.width = Z;
+    cv.height = head + ph + foot;
+    x.fillStyle = '#14163a'; x.fillRect(0, 0, Z, cv.height);
+    x.drawImage(im, 0, head, Z, ph);
+    x.font = '700 ' + fs + 'px ' + FS; x.textBaseline = 'top'; x.fillStyle = '#fff';
+    L.forEach((t, j) => x.fillText(t, pad, pad + j * lh));
     if (nm) {
-      x.font = '700 ' + fs + 'px ' + FH;
-      let t = nm;
-      while (x.measureText(t).width > Z - 4 * pad && t.length > 1) t = t.slice(0, -1);
-      const w2 = x.measureText(t).width + 48, h2 = fs * 1.25;
-      x.save(); x.translate(Z / 2, Z - pad - h2 / 2); x.rotate(-0.03);
-      x.fillStyle = '#ffd93d'; x.fillRect(-w2 / 2, -h2 / 2, w2, h2);
-      x.fillStyle = '#14163a'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 4);
-      x.restore();
+      x.fillStyle = css('--hi') || '#ffd93d'; x.fillRect(0, head + ph, Z, foot);
+      x.font = '700 ' + Math.round(fs * 1.2) + 'px ' + FH; x.fillStyle = css('--navy') || '#14163a';
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('with ' + nm, Z / 2, head + ph + foot / 2, Z - 2 * pad);
     }
     return cv.toDataURL('image/jpeg', 0.9);
   }
@@ -522,6 +538,10 @@
     $('#dlg').close();
     openSave([{ name: fname(i), caption: ME.card[i].t, make: () => tilePicture(i, nm, src) }]);
   };
+
+  // refit question text when the screen size or fonts change
+  addEventListener('resize', () => fitCells($('#grid')));
+  if (document.fonts) document.fonts.ready.then(() => fitCells($('#grid')));
 
   if (!token) showJoin();
 })();

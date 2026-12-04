@@ -57,5 +57,36 @@
     else document.addEventListener('DOMContentLoaded', () => decorate(t), { once: true });
   }
   const current = () => (META[root.dataset.party] ? root.dataset.party : 'general');
+  // Long questions: shrink each square's text until the whole question fits (no "…" cut-offs). If it still
+  // doesn't fit at a readable size (10px), that row of squares grows taller instead — rows stay even.
+  function fitCells(root) {
+    if (!root) return;
+    const cells = [...root.querySelectorAll('.cell')];
+    if (!cells.length || !cells[0].clientWidth) return;
+    const z = Math.round(Math.sqrt(cells.length));
+    cells.forEach((c) => { c.style.minHeight = ''; c.style.aspectRatio = ''; const q = c.querySelector('.q'); if (q) q.style.fontSize = ''; });
+    const need = cells.map((c) => {
+      const q = c.querySelector('.q');
+      if (!q || c.classList.contains('free')) return 0;
+      const cs = getComputedStyle(c);
+      const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const nm = c.querySelector('.nm');
+      const nmH = nm ? nm.offsetHeight + 3 : 0;
+      const avail = c.clientHeight - pad - nmH;
+      let size = parseFloat(getComputedStyle(q).fontSize);
+      while (q.scrollHeight > avail && size - 0.5 >= 10) {
+        size -= 0.5;
+        q.style.fontSize = size + 'px';
+      }
+      return q.scrollHeight + pad + nmH + 2;
+    });
+    for (let r = 0; r * z < cells.length; r++) {
+      const row = cells.slice(r * z, r * z + z);
+      const h = Math.max(...need.slice(r * z, r * z + z));
+      // taller-than-wide squares: drop the 1:1 ratio so they keep the column width
+      if (h > row[0].clientHeight) row.forEach((c) => { c.style.aspectRatio = 'auto'; c.style.minHeight = Math.ceil(h) + 'px'; });
+    }
+  }
+  window.fitCells = fitCells;
   window.Theme = { META, apply, current, free: () => META[current()].free, list: () => Object.keys(META) };
 })();

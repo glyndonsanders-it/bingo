@@ -337,6 +337,10 @@
       ? 'Players who join now wait on a “get ready” screen. Their cards appear the moment you start.'
       : s.status === 'live' ? 'Late arrivals can still join and get a card right away.' : 'The game is over. Players can still see their cards and the winners.';
     $('#wallProj').checked = !!s.showPhotos;
+    const zip = $('#zipBtn');
+    zip.href = `/api/rooms/${code}/photos.zip?k=${encodeURIComponent(key)}`;
+    zip.hidden = !s.photoCount;
+    $('#photoCount').textContent = s.photoCount ? `${s.photoCount} photo${s.photoCount === 1 ? '' : 's'} so far` : '';
     $('#sPlayers').textContent = s.playerCount;
     $('#sOnline').textContent = s.onlineCount;
     const bo = s.winMode === 'blackout';
@@ -394,7 +398,8 @@
     if (!r.ok) toast(r.error, true);
   });
   $('#endBtn').addEventListener('click', async () => {
-    if (!confirm('End the game for everyone? Cards freeze and the winners list stays up.')) return;
+    const ph = S && S.photoCount ? `\n\nThe ${S.photoCount} uploaded photos will be deleted from the server. Press Cancel and use “Download all photos” first if you want to keep them.` : '';
+    if (!confirm(`End the game for everyone? Cards freeze and the winners list stays up.${ph}`)) return;
     const r = await emit('host:end');
     if (!r.ok) toast(r.error, true);
   });
@@ -431,7 +436,7 @@
     const g = $('#cardGrid');
     if (r.card) {
       const z = Math.round(Math.sqrt(r.card.length));
-      g.style.gridTemplateColumns = `repeat(${z},1fr)`;
+      g.style.gridTemplateColumns = `repeat(${z},minmax(0,1fr))`;
       g.className = 's' + z;
       g.innerHTML = r.card.map((c, i) => {
         const m = r.marks[i];
@@ -442,10 +447,14 @@
     $('#kickBtn').hidden = false;
     $('#verifyBar').hidden = !(p && p.pending);
     $('#cardDlg').showModal();
+    fitCells($('#cardGrid'));
   }
   async function verify(ok) {
     const p = S.players.find((x) => x.id === cardPid);
     if (!ok && !confirm(`Mark ${p ? p.name : 'this'}’s card as not valid? They’ll be told to fix it and can finish again.`)) return;
+    // Confirming the last winner ends the game (auto-stop) — and that deletes the photos.
+    if (ok && S.stopAfter && S.confirmed + 1 >= S.stopAfter && S.photoCount
+      && !confirm(`This is winner #${S.confirmed + 1} of ${S.stopAfter}, so the game will end and the ${S.photoCount} uploaded photos will be deleted.\n\nPress Cancel to download the photos first, or OK to confirm now.`)) return;
     const r = await emit('host:verify', { playerId: cardPid, ok });
     if (!r.ok) return toast(r.error, true);
     $('#cardDlg').close();
@@ -465,7 +474,7 @@
     el.innerHTML = wall.slice(0, 24).map((w) => {
       const cap = `${w.player}${w.with ? ' with ' + w.with : ''} — ${w.prompt}`;
       const url = photoUrl(w.playerId, w.cell, w.at);
-      return `<figure data-zoom="${esc(url)}" data-cap="${esc(cap)}"><img src="${esc(url)}" alt="${esc(cap)}" loading="lazy"><figcaption>${esc(cap)}</figcaption></figure>`;
+      return `<figure data-zoom="${esc(url)}" data-cap="${esc(cap)}"><div class="pic"><img src="${esc(url)}" alt="${esc(cap)}" loading="lazy"></div><figcaption>${esc(cap)}</figcaption></figure>`;
     }).join('') || `<p class="muted" style="margin:0">${S && S.status === 'ended' ? 'The game has ended, so the photos were deleted from the server.' : 'No photos yet.'}</p>`;
   }
   async function loadWall() {

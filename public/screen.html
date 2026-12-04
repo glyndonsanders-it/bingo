@@ -60,11 +60,14 @@ body.idle{cursor:none}
 #liveV.nophotos .wl{grid-template-columns:repeat(2,1fr)}
 .wl li{background:var(--paper);color:var(--ink)}
 .empty{opacity:.85;font-size:3vmin;font-weight:600}
-.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(24vmin,1fr));align-content:start;gap:1.4vmin;min-height:0;overflow:hidden}
-.wall figure{margin:0;position:relative;border-radius:1.6vmin;overflow:hidden;background:rgba(255,255,255,.12);aspect-ratio:1}
+/* Photo wall: screen.js sizes the grid (columns + tile size) to fit every photo shown; photos are never cropped. */
+.wall{display:grid;justify-content:center;align-content:center;gap:1.2vmin;min-height:0;height:100%;overflow:hidden}
+.wall figure{margin:0;display:grid;grid-template-rows:minmax(0,1fr) auto;border-radius:1.2vmin;overflow:hidden;background:rgba(0,0,0,.28);min-width:0;min-height:0}
 .wall figure.new{animation:popn .6s cubic-bezier(.2,1.6,.4,1)}
-.wall img{width:100%;height:100%;object-fit:cover;display:block}
-.wall figcaption{position:absolute;left:0;right:0;bottom:0;background:rgba(20,22,58,.8);font-weight:700;font-size:1.9vmin;padding:.8vmin 1vmin;line-height:1.25}
+.wall .pic{min-height:0;position:relative;overflow:hidden}
+.wall .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.wall figcaption{background:rgba(20,22,58,.85);color:#fff;font-weight:700;font-size:var(--capfs,1.8vmin);padding:.5vmin .8vmin;line-height:1.2;height:calc(2.4em + 1vmin);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.wall .more{font-weight:800;font-size:2.4vmin;display:grid;place-items:center;border-radius:1.2vmin;background:rgba(255,255,255,.12)}
 /* ended */
 #endV{grid-template-rows:auto auto 1fr;gap:3vmin;justify-items:center;text-align:center}
 #endV h1{margin:0;font:800 10vmin/1 var(--f-display);color:var(--hi);text-shadow:0 1vmin 0 rgba(0,0,0,.25)}
@@ -109,7 +112,7 @@ body.idle{cursor:none}
   <div class="l-rule"><div class="rule" data-rule></div><div class="lbl"><span data-count>0</span> players</div></div>
   <div class="l-join join"><div class="qrbox"><img id="qrS" alt="QR code to join"></div><div><div class="lbl">Late? Join at</div><div class="url" data-url style="font-size:2.4vmin"></div><div class="code" data-code></div></div></div>
   <div class="l-win panelb"><h2 data-winh>Winners</h2><div><div class="checking" id="checking" hidden></div><ol class="wl" id="wl"></ol></div></div>
-  <div class="l-wall panelb wallbox"><h2>Photo wall</h2><div class="wall" id="wall"></div></div>
+  <div class="l-wall panelb wallbox"><h2 id="wallH">Photo wall</h2><div class="wall" id="wall"></div></div>
 </section>
 
 <section class="view" id="endV" aria-label="Game over">
