@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS bingos (
 );
 CREATE INDEX IF NOT EXISTS bingos_room ON bingos(room_code);
 `);
-for (const col of ["win_mode TEXT NOT NULL DEFAULT 'line'", 'display_key TEXT', 'show_photos INTEGER NOT NULL DEFAULT 1', 'verify INTEGER NOT NULL DEFAULT 1', 'stop_after INTEGER NOT NULL DEFAULT 0', "theme TEXT NOT NULL DEFAULT 'general'"]) {
+for (const col of ["win_mode TEXT NOT NULL DEFAULT 'line'", 'display_key TEXT', 'show_photos INTEGER NOT NULL DEFAULT 1', 'verify INTEGER NOT NULL DEFAULT 1', 'stop_after INTEGER NOT NULL DEFAULT 0', "theme TEXT NOT NULL DEFAULT 'general'", "photo_style TEXT NOT NULL DEFAULT 'auto'"]) {
   try { db.exec(`ALTER TABLE rooms ADD COLUMN ${col}`); } catch (e) { /* already there */ }
 }
 // A claim is 'pending' until the host checks the card, then 'verified' (rejected claims are deleted so the player can try again).
@@ -87,6 +87,7 @@ const q = {
   updateSettings: db.prepare('UPDATE rooms SET title = ?, size = ?, free = ?, prompts_json = ?, win_mode = ?, verify = ?, stop_after = ? WHERE code = ?'),
   setStopAfter: db.prepare('UPDATE rooms SET stop_after = ? WHERE code = ?'),
   setTheme: db.prepare('UPDATE rooms SET theme = ? WHERE code = ?'),
+  setPhotoStyle: db.prepare('UPDATE rooms SET photo_style = ? WHERE code = ?'),
   allRooms: db.prepare('SELECT code, status, created_at FROM rooms'),
   setDisplayKey: db.prepare('UPDATE rooms SET display_key = ? WHERE code = ?'),
   setShowPhotos: db.prepare('UPDATE rooms SET show_photos = ? WHERE code = ?'),
@@ -261,11 +262,13 @@ function screenView(r) {
     winMode: r.win_mode,
     theme: r.theme,
     showPhotos: !!r.show_photos,
+    photoStyle: r.photo_style,
     playerCount: players.length,
     recent: players.slice(-18).reverse().map((p) => labels[p.id]),
     names: players.slice(0, 1000).map((p) => labels[p.id]), // everyone, for the lobby marquee
     stopAfter: r.stop_after,
-    winners: standings(r, labels).filter((w) => w.place).slice(0, 30).map((w) => ({ name: w.name, at: w.at, place: w.place })),
+    winners: standings(r, labels).filter((w) => w.place).slice(0, 40).map((w) => ({ name: w.name, at: w.at, place: w.place })),
+    winnerCount: standings(r, labels).filter((w) => w.place).length,
     checking: standings(r, labels).filter((w) => w.status === 'pending').slice(0, 8).map((w) => w.name),
   };
 }
@@ -290,6 +293,7 @@ function hostView(r) {
     photoStoragePct: Math.round((photoBytes / PHOTO_BUDGET) * 100),
     displayKey: r.display_key,
     showPhotos: !!r.show_photos,
+    photoStyle: r.photo_style,
     prompts: r.prompts,
     status: r.status,
     createdAt: r.created_at,
@@ -607,7 +611,7 @@ io.on('connection', (socket) => {
     let photos = [];
     if (r.show_photos && r.status === 'live') {
       const players = Object.fromEntries(q.players.all(r.code).map((p) => [p.id, p]));
-      photos = q.recentPhotos.all(r.code, 60).filter((m) => players[m.player_id]).map((m) => {
+      photos = q.recentPhotos.all(r.code, 120).filter((m) => players[m.player_id]).map((m) => {
         const p = players[m.player_id];
         const card = p.card_json ? JSON.parse(p.card_json) : [];
         return { playerId: p.id, cell: m.cell, at: m.updated_at, prompt: card[m.cell] ? card[m.cell].t : '', with: m.name, player: p.name };
@@ -690,6 +694,14 @@ io.on('connection', (socket) => {
     const r = hostRoom(cb);
     if (!r) return;
     q.setTheme.run(cleanTheme(theme), r.code);
+    pushNow(r.code);
+    ack(cb, { ok: true });
+  });
+  // Big-screen photo wall style: auto (theme default), grid, scrolling photos or Christmas tree.
+  socket.on('host:setPhotoStyle', ({ style } = {}, cb) => {
+    const r = hostRoom(cb);
+    if (!r) return;
+    q.setPhotoStyle.run(['auto', 'grid', 'scroll', 'tree'].includes(style) ? style : 'auto', r.code);
     pushNow(r.code);
     ack(cb, { ok: true });
   });

@@ -329,6 +329,8 @@
       ? 'Players who join now wait on a “get ready” screen. Their cards appear the moment you start.'
       : s.status === 'live' ? 'Late arrivals can still join and get a card right away.' : 'The game is over. Players can still see their cards and the winners.';
     $('#wallProj').checked = !!s.showPhotos;
+    if (document.activeElement !== $('#photoStyle')) $('#photoStyle').value = s.photoStyle || 'auto';
+    $('#photoStyle').options[0].textContent = `Theme default (${s.theme === 'christmas' ? 'Christmas tree' : 'grid'})`;
     const zip = $('#zipBtn');
     zip.href = `/api/rooms/${code}/photos.zip?k=${encodeURIComponent(key)}`;
     zip.hidden = !s.photoCount;
@@ -478,6 +480,11 @@
     if (r.ok) { wall = r.photos; renderWall(); }
   }
   $('#wall').addEventListener('click', (e) => { const f = e.target.closest('[data-zoom]'); if (f) lightbox(f.dataset.zoom, f.dataset.cap); });
+  $('#photoStyle').addEventListener('change', async () => {
+    const r = await emit('host:setPhotoStyle', { style: $('#photoStyle').value });
+    if (!r.ok) toast(r.error, true);
+    else toast('Big-screen photo style updated');
+  });
   $('#wallProj').addEventListener('change', async () => {
     const r = await emit('host:showPhotos', { on: $('#wallProj').checked });
     if (!r.ok) toast(r.error, true);

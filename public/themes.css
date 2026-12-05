@@ -50,8 +50,8 @@ body>#celebrate,body>#fsBtn{position:fixed}
 :root[data-party="christmas"] .names{justify-content:center}
 :root[data-party="christmas"] .names span:nth-child(odd){background:var(--band);color:#fff}
 :root[data-party="christmas"] .names span:nth-child(3n){background:var(--hi);color:var(--ink)}
-:root[data-party="christmas"] #liveV{grid-template-areas:"rule rule tag tag join join" "wall wall wall wall win win"}
-:root[data-party="christmas"] #liveV.nophotos{grid-template-areas:"rule rule tag tag join join" "win win win win win win"}
+:root[data-party="christmas"] #liveV{grid-template-areas:"rule tag tag join join join" "wall wall wall wall win win"}
+:root[data-party="christmas"] #liveV.nophotos{grid-template-areas:"rule tag tag join join join" "win win win win win win"}
 :root[data-party="christmas"] .panelb{background:rgba(255,255,255,.08);border:2px solid rgba(245,196,67,.5)}
 :root[data-party="christmas"] .wl li .o{background:var(--band);color:#fff}
 :root[data-party="christmas"] #celebrate{background:rgba(10,53,32,.93)}
@@ -86,7 +86,8 @@ body>#celebrate,body>#fsBtn{position:fixed}
 :root[data-party="fun"] .names span{border-radius:999px;font-weight:700}
 :root[data-party="fun"] .names span:nth-child(4n+1){transform:rotate(-3deg);background:var(--hi)}
 :root[data-party="fun"] .names span:nth-child(4n+3){transform:rotate(3deg)}
-:root[data-party="fun"] #liveV{grid-template-areas:"tag tag rule rule join join" "wall wall wall wall win win"}
+:root[data-party="fun"] #liveV{grid-template-areas:"tag tag rule join join join" "wall wall wall wall win win"}
+:root[data-party="fun"] #liveV.nophotos{grid-template-areas:"tag tag rule join join join" "win win win win win win"}
 :root[data-party="fun"] .panelb{border-radius:3vmin;background:rgba(255,255,255,.16)}
 :root[data-party="fun"] .wall figure{background:#fff;padding:.8vmin .8vmin 0;border-radius:.6vmin;transform:rotate(-2deg)}
 :root[data-party="fun"] .wall figure:nth-child(even){transform:rotate(2deg)}
@@ -128,7 +129,8 @@ body>#celebrate,body>#fsBtn{position:fixed}
 :root[data-party="team"] #liveV{grid-template-rows:auto auto 1fr;grid-template-areas:"tag tag tag tag tag tag" "join win win wall wall wall" "rule win win wall wall wall"}
 :root[data-party="team"] #liveV.nophotos{grid-template-areas:"tag tag tag tag tag tag" "join win win win win win" "rule win win win win win"}
 :root[data-party="team"] .l-join{flex-direction:column;justify-self:stretch;text-align:center;border-radius:1.2vmin;background:rgba(255,255,255,.07)}
-:root[data-party="team"] .l-join .code{font-size:5vmin}
+:root[data-party="team"] .l-join .code{font-size:6.5vmin}
+:root[data-party="team"] .l-join .qrbox{width:22vmin;height:22vmin}
 :root[data-party="team"] .l-rule{background:rgba(255,255,255,.07);border-radius:1.2vmin;padding:2vmin;align-content:start}
 :root[data-party="team"] .l-rule .rule{font-size:2.4vmin}
 :root[data-party="team"] .panelb{border-radius:1.2vmin;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15)}
@@ -160,7 +162,7 @@ body>#celebrate,body>#fsBtn{position:fixed}
 :root[data-party="youth"] .a-qr{width:48vmin;height:48vmin;transform:rotate(5deg);border:1vmin solid var(--hi);box-shadow:1.6vmin 1.6vmin 0 var(--band)}
 :root[data-party="youth"] .code{font-family:var(--f-display);font-weight:400;color:var(--hi);text-shadow:.6vmin .6vmin 0 var(--band)}
 :root[data-party="youth"] .a-code .code{font-size:17vmin;text-shadow:1vmin 1vmin 0 var(--band)}
-:root[data-party="youth"] .l-join .code{font-size:5.5vmin}
+:root[data-party="youth"] .l-join .code{font-size:7vmin}
 :root[data-party="youth"] .a-tag .tt{font-family:var(--f-display);font-weight:400;font-size:6vmin}
 :root[data-party="youth"] .rule{transform:rotate(-2deg);color:var(--navy)}
 :root[data-party="youth"] .names span{font-weight:700;border:2px solid var(--hi);background:var(--paper);color:var(--ink)}
@@ -205,7 +207,8 @@ body>#celebrate,body>#fsBtn{position:fixed}
 :root[data-party="minimal"] .code{color:#111;text-shadow:none;font-weight:700;letter-spacing:.2em}
 :root[data-party="minimal"] .rule{background:none;border:1px solid #111;color:#111;border-radius:0;font-weight:600}
 :root[data-party="minimal"] .big-n{font-weight:700}
-:root[data-party="minimal"] #liveV{grid-template-areas:"tag tag tag tag join join" "win win win wall wall wall";padding:5vmin}
+:root[data-party="minimal"] #liveV{grid-template-areas:"tag tag tag join join join" "win win win wall wall wall";padding:5vmin}
+:root[data-party="minimal"] #liveV.nophotos{grid-template-areas:"tag tag tag join join join" "win win win win win win"}
 :root[data-party="minimal"] .l-rule{display:none}
 :root[data-party="minimal"] .l-join{background:none;border:1px solid var(--line);border-radius:0}
 :root[data-party="minimal"] .l-join .qrbox,:root[data-party="minimal"] .qrbox{box-shadow:none;border-radius:0}

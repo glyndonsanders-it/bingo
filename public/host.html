@@ -159,6 +159,15 @@ body.pr #sheet{display:block}
     <section class="panel" id="wallPanel">
       <div class="row" style="justify-content:space-between;margin:0 0 4px"><h2 style="margin:0">Photo wall</h2><label><input type="checkbox" id="wallProj" checked> Show photos on the big screen</label></div>
       <p id="wallP">Newest photos from players. They’re deleted from the server as soon as the game ends — download them first if you want to keep them.</p>
+      <div class="row tight" style="margin:0 0 10px">
+        <label for="photoStyle">Big-screen style</label>
+        <select id="photoStyle">
+          <option value="auto">Theme default</option>
+          <option value="grid">Grid — every photo whole</option>
+          <option value="scroll">Scrolling photos</option>
+          <option value="tree">🎄 Christmas tree + spotlight</option>
+        </select>
+      </div>
       <div class="row tight" style="margin:0 0 10px"><a class="btn alt" id="zipBtn" download>⬇ Download all photos (.zip)</a><span class="muted" id="photoCount" style="font-size:.9rem"></span></div>
       <p class="locked-note" id="storageNote" hidden></p>
       <div class="wall" id="wall"></div>

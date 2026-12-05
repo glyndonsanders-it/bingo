@@ -39,6 +39,7 @@ const ok = (m) => console.log('  ✓ ' + m);
   await new Promise((r) => host.on('connect', r));
   const auth = await call(host, 'host:auth', { code: room.code, key: room.hostKey });
   const screenUrl = `${BASE}/screen/${room.code}#d=${auth.state.displayKey}`;
+  await call(host, 'host:setPhotoStyle', { style: 'grid' }); // this test checks the grid (Christmas defaults to the tree)
   const players = [];
   for (let i = 0; i < 12; i++) {
     const s = io(BASE, { transports: ['websocket'], forceNew: true });

@@ -48,6 +48,7 @@
     setAll('[data-url]', url);
     setAll('[data-count]', s.playerCount);
     setAll('[data-countl]', s.playerCount === 1 ? 'player in' : 'players in');
+    setAll('[data-countp]', s.playerCount === 1 ? 'player' : 'players');
     setAll('[data-rule]', s.winMode === 'blackout' ? 'To win: fill EVERY square' : 'To win: one row, column or diagonal');
     setAll('[data-winh]', s.winMode === 'blackout' ? 'Blackout winners' : 'Bingo winners');
     const qr = `/qr/${s.code}.svg`;
@@ -123,13 +124,34 @@
   addEventListener('resize', () => renderMarquee(true));
   function renderWinners() {
     const w = S.winners;
-    $('#wl').innerHTML = w.slice(0, 12).map((x, i) => {
+    const wl = $('#wl');
+    wl.classList.toggle('compact', w.length > 8); // two columns when there are many winners
+    wl.innerHTML = w.slice(0, 40).map((x, i) => {
       const k = x.name + x.at;
       const isNew = !firstPaint && !seenWinners.has(k);
       seenWinners.add(k);
       return `<li class="${isNew ? 'new' : ''}"><span class="o">#${i + 1}</span><span>${esc(x.name)}</span></li>`;
     }).join('') || `<li class="empty" style="background:none;color:#fff">No winners yet — who will be first?</li>`;
     w.forEach((x) => seenWinners.add(x.name + x.at));
+    // Many winners: show as many as fit the panel, then "+ N more"
+    const panel = wl.closest('.panelb');
+    if (!panel || !panel.offsetParent) return;
+    const limit = panel.getBoundingClientRect().bottom - parseFloat(getComputedStyle(panel).paddingBottom);
+    const items = [...wl.querySelectorAll('li:not(.empty)')];
+    const over = () => [...wl.children].some((li) => li.getBoundingClientRect().bottom > limit + 1);
+    const total = S.winnerCount || w.length;
+    if (items.length && (over() || total > items.length)) {
+      let shown = items.length;
+      const more = document.createElement('li');
+      more.className = 'more-w';
+      more.textContent = `+ ${total - shown} more winners`;
+      wl.appendChild(more);
+      while (shown > 1 && over()) {
+        items[--shown].remove();
+        more.textContent = `+ ${total - shown} more winners`;
+      }
+      if (total === shown) more.remove();
+    }
   }
   function renderEnd() {
     const w = S.winners;
@@ -141,10 +163,19 @@
       : `<p class="lbl">No winners this time — thanks for playing!</p>`;
     $('#rest').innerHTML = w.slice(3, 30).map((x, i) => `<span>#${i + 4} ${esc(x.name)}</span>`).join('');
   }
+  // Which photo wall: the host's choice, or the theme default (a Christmas tree for the Christmas theme).
+  const wallStyle = () => (S && S.photoStyle && S.photoStyle !== 'auto' ? S.photoStyle : S && S.theme === 'christmas' ? 'tree' : 'grid');
+  const photoSrc = (p) => `/photo/${S.code}/${encodeURIComponent(p.playerId)}/${p.cell}.jpg?d=${encodeURIComponent(key)}&v=${p.at}`;
+  const photoCap = (p) => `${p.player}${p.with ? ' with ' + p.with : ''} — ${p.prompt}`;
   function renderWall(fresh) {
     const el = $('#wall');
-    if (!S || !S.showPhotos) { el.innerHTML = ''; return; }
+    if (!S || !S.showPhotos) { el.innerHTML = ''; el.className = 'wall'; return; }
     if (fresh) wallPage = 0; // a new photo jumps to the front
+    const style = wallStyle();
+    el.className = 'wall wall-' + style;
+    if (style === 'scroll') { el.style.gridTemplateColumns = ''; el.style.gridTemplateRows = ''; return renderScroll(el, fresh); }
+    if (style === 'tree') { el.style.gridTemplateColumns = ''; el.style.gridTemplateRows = ''; return renderTree(el, fresh); }
+    scrollKey = '';
     const per = pageSize();
     const pages = Math.max(1, Math.ceil(photos.length / per));
     if (wallPage >= pages) wallPage = 0;
@@ -160,7 +191,7 @@
   // Auto-grid: for n photos, try every column count and keep the one with the biggest tiles, so the wall fills
   // its panel and nothing overlaps (sized in pixels, which also suits iPad Safari). Photos are never cropped.
   // When there are more photos than fit at a comfortable size, the wall pages through them every 8 seconds.
-  const WALL_MAX = 60;
+  const WALL_MAX = 120; // the newest 120 photos take turns on the wall/tree
   let wallPage = 0;
   const vmin = () => Math.min(innerWidth, innerHeight);
   function layoutFor(n) {
@@ -190,10 +221,111 @@
     return Math.max(1, Math.min(photos.length, 4));
   }
   setInterval(() => {
-    if (!S || !S.showPhotos || S.status !== 'live' || photos.length <= pageSize()) return;
+    if (!S || !S.showPhotos || S.status !== 'live') return;
+    const style = wallStyle();
+    if (style === 'scroll') return;
+    if (photos.length <= (style === 'tree' ? TREE_MAX : pageSize())) return;
     wallPage++;
     renderWall();
   }, 8000);
+
+  // ── Christmas tree: photos hang as round ornaments on a tree; a spotlight beside it shows each one in full ──
+  const TREE_MAX = 21; // 6 rows: 1+2+3+4+5+6
+  let spotIdx = 0;
+  let treeList = [];
+  function renderTree(el, fresh) {
+    const pages = Math.max(1, Math.ceil(photos.length / TREE_MAX));
+    if (wallPage >= pages) wallPage = 0;
+    $('#wallH').textContent = pages > 1 ? `Photo tree · ${wallPage + 1}/${pages}` : 'Photo tree';
+    treeList = photos.slice(wallPage * TREE_MAX, wallPage * TREE_MAX + TREE_MAX);
+    const W = el.clientWidth;
+    const H = el.clientHeight;
+    if (!W || !H) return;
+    const spotW = treeList.length ? Math.round(W * 0.38) : 0;
+    const tw = W - spotW - (spotW ? Math.round(vmin() * 0.02) : 0);
+    let R = 3;
+    while (R < 6 && (R * (R + 1)) / 2 < treeList.length) R++;
+    const star = H * 0.11;
+    const trunk = H * 0.08;
+    const d = Math.min(tw / (R + 0.6), (H - star - trunk) / (R * 0.9 + 0.2));
+    const top = star;
+    const baubles = ['#c8102e', '#f5c443', '#e8e8f0', '#c8102e', '#f5c443'];
+    let i = 0;
+    let orn = '';
+    for (let r = 0; r < R; r++) {
+      for (let j = 0; j <= r; j++) {
+        const x = tw / 2 + (j - r / 2) * d - (d * 0.86) / 2;
+        const y = top + r * d * 0.9;
+        const p = treeList[i];
+        const isNew = p && fresh && fresh.playerId === p.playerId && fresh.cell === p.cell;
+        orn += p
+          ? `<figure class="orn${isNew ? ' new' : ''}" data-i="${i}" style="left:${x}px;top:${y}px;width:${d * 0.86}px;height:${d * 0.86}px"><img src="${esc(photoSrc(p))}" alt="${esc(photoCap(p))}"></figure>`
+          : `<span class="orn ball" style="left:${x + d * 0.18}px;top:${y + d * 0.18}px;width:${d * 0.5}px;height:${d * 0.5}px;--c:${baubles[(r + j) % baubles.length]}"></span>`;
+        i++;
+      }
+    }
+    const treeH = R * d * 0.9 + d * 0.25;
+    const treeWd = R * d + d * 0.5;
+    el.innerHTML = `<div class="xtree" style="width:${tw}px;height:${H}px">
+        <div class="xt-bg" style="left:${(tw - treeWd) / 2}px;top:${top - d * 0.35}px;width:${treeWd}px;height:${treeH + d * 0.35}px"></div>
+        <div class="xt-trunk" style="left:${tw / 2 - d * 0.35}px;top:${top + treeH - 2}px;width:${d * 0.7}px;height:${trunk}px"></div>
+        <div class="xt-star" style="left:${tw / 2 - star * 0.6}px;top:${top - star - d * 0.1}px;font-size:${star * 1.1}px">⭐</div>
+        ${orn}
+      </div>${spotW ? `<figure class="xt-spot" style="width:${spotW}px;height:${H}px"><div class="pic"><img alt=""></div><figcaption></figcaption></figure>` : ''}`;
+    if (!treeList.length) el.querySelector('.xtree').insertAdjacentHTML('beforeend', '<p class="empty xt-empty">Snap photos to decorate the tree! 🎄</p>');
+    spotIdx = 0;
+    spotlight();
+  }
+  // Spotlight: shows the photos on the tree one at a time, whole (never cropped), and lights up that ornament.
+  function spotlight() {
+    const spot = document.querySelector('.xt-spot');
+    if (!spot || !treeList.length) return;
+    const p = treeList[spotIdx % treeList.length];
+    spot.querySelector('img').src = photoSrc(p);
+    spot.querySelector('figcaption').textContent = photoCap(p);
+    document.querySelectorAll('.orn.lit').forEach((o) => o.classList.remove('lit'));
+    const o = document.querySelector(`.orn[data-i="${spotIdx % treeList.length}"]`);
+    if (o) o.classList.add('lit');
+  }
+  setInterval(() => {
+    if (!S || S.status !== 'live' || wallStyle() !== 'tree' || !treeList.length) return;
+    spotIdx = (spotIdx + 1) % treeList.length;
+    spotlight();
+  }, 4000);
+
+  // ── Scrolling photos: whole photos glide across in one or two rows ──
+  let scrollKey = '';
+  let scrollBuilt = 0;
+  let scrollTimer = null;
+  function renderScroll(el, fresh) {
+    $('#wallH').textContent = 'Photo wall';
+    const list = photos.slice(0, WALL_MAX);
+    const key = list.map((p) => p.playerId + p.cell + p.at).join('|') + '|' + el.clientWidth + 'x' + el.clientHeight;
+    if (key === scrollKey && el.querySelector('.ps-row, .empty')) return;
+    const wait = 8000 - (Date.now() - scrollBuilt);
+    if (scrollKey && wait > 0 && el.querySelector('.ps-row')) { // don't restart the scroll on every new photo
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => renderScroll(el), wait);
+      return;
+    }
+    scrollKey = key;
+    scrollBuilt = Date.now();
+    if (!list.length) { el.innerHTML = '<p class="empty">Photos will appear here as people snap them.</p>'; return; }
+    const rows = list.length > 6 ? 2 : 1;
+    const H = el.clientHeight;
+    const gap = vmin() * 0.014;
+    const rh = Math.floor((H - gap * (rows - 1)) / rows);
+    const lists = Array.from({ length: rows }, () => []);
+    list.forEach((p, i) => lists[i % rows].push(p));
+    el.innerHTML = lists.map((l) => {
+      const figs = l.map((p) => `<figure><img src="${esc(photoSrc(p))}" alt="${esc(photoCap(p))}"><figcaption>${esc(photoCap(p))}</figcaption></figure>`).join('');
+      return `<div class="ps-row" style="height:${rh}px"><div class="ps-track">${figs}${figs}</div></div>`;
+    }).join('');
+    // pace once images know their widths
+    const pace = () => el.querySelectorAll('.ps-track').forEach((t) => t.style.setProperty('--dur', `${Math.max(25, t.scrollWidth / 2 / (vmin() * 0.07))}s`));
+    pace();
+    el.querySelectorAll('img').forEach((im) => im.addEventListener('load', pace, { once: true }));
+  }
   function fitWall(n) {
     const el = $('#wall');
     if (!el.querySelector('figure')) { el.style.gridTemplateColumns = ''; el.style.gridTemplateRows = ''; return; }
