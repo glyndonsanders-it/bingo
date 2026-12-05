@@ -30,7 +30,11 @@ Tested with **300 and 600 simulated players in one room** (see *Scale* below).
   - **After the game:** "Game over!" with a winners podium.
   - Press **Full screen** (or the F key). The mouse cursor hides itself.
 - **Start / End / Resume.** Players who join before the start wait on a "get ready" screen. Late arrivals get a card immediately.
-- Squares stay editable in the lobby and lock when the game starts. You can remove players and still print paper cards.
+- Squares stay editable in the lobby and lock when the game starts. You can remove players.
+- **Printable paper cards** (**Print paper cards**): a preview page with **2 cards per A4** (half A4 each) or **4 per A4** (quarter A4).
+  - Cards follow the party theme's fonts and motif with **one accent color** to save ink, and there's a **black & white** option.
+  - Every card is shuffled differently and has a name line, the win rule, and a writing line in every square. Long questions shrink to fit.
+  - Dashed cut lines show where to cut. Print at 100%.
 
 **Players** (`/join/CODE`, or type the code on the home page)
 - **Long questions** always show in full: square text shrinks to fit (never below 10 px), and a row grows taller when it has to.
@@ -106,6 +110,10 @@ BASE=http://localhost:3000 node tests/wall.js
 
 ```bash
 BASE=http://localhost:3000 node tests/long-text.js
+```
+
+```bash
+BASE=http://localhost:3000 node tests/print.js
 ```
 
 The browser tests need `playwright`. They cover the full game flow, screenshots of every theme, the photo wall (no overlaps, whole photos, projector and iPad sizes, the zip download, saved pictures) and long questions on phones.

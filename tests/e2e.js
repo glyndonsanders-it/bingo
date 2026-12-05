@@ -212,7 +212,7 @@ const CODE = (process.env.CODE || 'T' + Math.random().toString(36).slice(2, 6)).
   await hp.click('#verifyNo');
   await pc.waitForSelector('#banner.bad:has-text("couldn’t confirm your card")');
   ok('host marks Cara’s card not valid → Cara is told to fix it');
-  assert(!(await hp.$('#wins li:has-text("Cara")')), 'rejected claim is removed');
+  await hp.waitForSelector('#wins li:has-text("Cara")', { state: 'detached', timeout: 5000 }); // rejected claim is removed
   await pc.click('#grid .cell[data-i="0"]');
   await pc.waitForSelector('#dlg[open]');
   await pc.fill('#dn', 'Fixed name');

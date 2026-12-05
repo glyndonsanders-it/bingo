@@ -225,21 +225,13 @@
   $('#manageCats').addEventListener('click', openCats);
 
   // ── Print paper cards ──
+  // Opens the print preview page: A4 sheets with 2 or 4 themed cards each.
   $('#printb').addEventListener('click', () => {
     const s = readForm();
-    const n = Math.max(1, Math.min(300, +$('#cnt').value || 1));
-    const k = s.size * s.size;
-    const shuf = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    let h = '';
-    for (let i = 0; i < n; i++) {
-      const c = shuf(s.prompts.slice()).slice(0, k - (s.free ? 1 : 0)).map((t) => ({ t }));
-      if (s.free) c.splice((k - 1) / 2, 0, { t: 'FREE', f: 1 });
-      h += `<div class="pc"><h2>${esc(s.title)}</h2><div class="pg" style="grid-template-columns:repeat(${s.size},1fr)">${c.map((x) => `<div class="pcell${x.f ? ' fr' : ''}">${esc(x.t)}</div>`).join('')}</div></div>`;
-    }
-    $('#sheet').innerHTML = h;
-    document.body.classList.add('pr');
-    try { window.print(); } catch (e) {}
-    document.body.classList.remove('pr');
+    const n = Math.max(1, Math.min(600, +$('#cnt').value || 1));
+    const prev = store.get('hb2:print', {}) || {};
+    store.set('hb2:print', { ...s, count: n, per: prev.per || 2, code: S ? S.code : '' });
+    window.open('/print', 'bingo-print');
   });
 
   // ── Create room ──

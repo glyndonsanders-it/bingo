@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Print bingo cards</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/themes.css">
+<style>
+/* Paper cards: A4 sheets with 2 (half A4) or 4 (quarter A4) cards, one accent color from the party theme. */
+@page{size:A4 portrait;margin:0}
+html,body{background:#e7e5e1;color:#111}
+body{margin:0;font-family:var(--f-body)}
+.bar{position:relative;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid #d6d3cc;color:#111;font-weight:600}
+.bar h1{margin:0;font-size:1.05rem;flex:1 1 100%}
+.bar label{display:flex;align-items:center;gap:6px}
+.bar select,.bar input[type=number]{font:inherit;padding:6px 8px;border:1px solid #c9c6bf;border-radius:8px;background:#fff;color:#111}
+.bar input[type=number]{width:5rem}
+.bar .btn{min-height:40px}
+.bar .note{font-weight:500;color:#6b6a66;font-size:.9rem;flex:1 1 100%}
+#sheets{padding:20px 0 40px}
+.sheet{width:210mm;height:297mm;margin:0 auto 20px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.18);display:grid;position:relative;overflow:hidden;page-break-after:always;break-after:page}
+.sheet.two{grid-template-rows:1fr 1fr}
+.sheet.four{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+/* dashed cut lines between cards */
+.sheet.two::after,.sheet.four::after,.sheet.four::before{content:'';position:absolute;pointer-events:none;border:0 dashed #9a978f}
+.sheet.two::after,.sheet.four::after{left:0;right:0;top:50%;border-top-width:.3mm}
+.sheet.four::before{top:0;bottom:0;left:50%;border-left-width:.3mm}
+.cut{position:absolute;font-size:3.6mm;color:#9a978f;background:#fff;line-height:1;padding:0 1mm;z-index:1}
+.card{--acc:#d62839;--acc-soft:#fdecee;display:grid;grid-template-rows:auto auto 1fr auto;gap:2.2mm;padding:7mm 8mm 6mm;min-height:0;min-width:0;color:#111}
+.four .card{padding:6mm 5.5mm 5mm;gap:1.8mm}
+.head{display:grid;grid-template-columns:1fr auto;align-items:end;gap:3mm;border-bottom:.6mm solid var(--acc);padding-bottom:1.6mm}
+.card .band{background:none!important;padding:0;text-align:left;font:700 2.6mm/1.2 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+.title{font:700 8.5mm/1.05 var(--f-hand);color:#111;margin-top:.6mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.four .title{font-size:6.6mm}
+.motif{font-size:7mm;line-height:1}
+.four .motif{font-size:5.4mm}
+.meta{display:flex;justify-content:space-between;gap:3mm;font-size:2.9mm;color:#333}
+.four .meta{font-size:2.5mm}
+.meta .nameline{flex:1;display:flex;gap:1.5mm;align-items:flex-end;font-weight:700}
+.meta .nameline i{flex:1;border-bottom:.3mm solid #111;height:3.5mm}
+.meta .rule{font-weight:600;color:var(--acc);white-space:nowrap}
+.grid{display:grid;border:.4mm solid #111;min-height:0}
+.sq{position:relative;border-right:.25mm solid #111;border-bottom:.25mm solid #111;padding:1.2mm 1.3mm 0;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.sq .p{font:600 3mm/1.18 var(--f-body);overflow-wrap:anywhere;hyphens:auto}
+.sq .w{margin-top:auto;border-bottom:.2mm dotted #777;height:5mm;margin-bottom:1.2mm}
+.four .sq .w{height:4mm}
+.sq.free{background:var(--acc-soft);align-items:center;justify-content:center;text-align:center}
+.sq.free .p{font:700 3.6mm/1.1 var(--f-display);color:var(--acc)}
+.sq.free .w{display:none}
+.foot{font-size:2.4mm;color:#555;display:flex;justify-content:space-between;gap:3mm}
+/* ── per-theme touches (one accent color each) ── */
+.card{--f-body:'Bricolage Grotesque',system-ui,sans-serif;--f-display:'Bricolage Grotesque',system-ui,sans-serif;--f-hand:'Caveat',cursive}
+.t-christmas{--acc:#c8102e;--acc-soft:#fbe9ec;--f-hand:'Mountains of Christmas',cursive}
+.t-christmas .head{border-bottom:1mm solid transparent;border-image:repeating-linear-gradient(-45deg,#c8102e 0 2mm,#fff 2mm 3.2mm) 1}
+.t-christmas .title{font-weight:700}
+.t-fun{--acc:#7b2ff7;--acc-soft:#f1e9ff;--f-body:'Fredoka',system-ui,sans-serif;--f-display:'Fredoka',system-ui,sans-serif;--f-hand:'Fredoka',system-ui,sans-serif}
+.t-fun .grid{border-radius:3mm;overflow:hidden}
+.t-fun .head{border-bottom-style:dotted;border-bottom-width:1mm}
+.t-team{--acc:#1d4ed8;--acc-soft:#e8eefc;--f-body:'Inter',system-ui,sans-serif;--f-display:'Inter',system-ui,sans-serif;--f-hand:'Inter',system-ui,sans-serif}
+.t-team .title{font-weight:800;letter-spacing:-.02em}
+.t-team .sq{counter-increment:sq}
+.t-team .grid{counter-reset:sq}
+.t-team .sq:not(.free)::after{content:counter(sq);position:absolute;right:1mm;bottom:.8mm;font-size:2mm;color:#888;font-weight:700}
+.t-youth{--acc:#e6007a;--acc-soft:#fde6f2;--f-body:'Fredoka',system-ui,sans-serif;--f-display:'Bungee',system-ui,sans-serif;--f-hand:'Fredoka',system-ui,sans-serif}
+.t-youth .title{font-family:var(--f-display);font-weight:400;font-size:6.5mm;text-transform:uppercase}
+.four .t-youth .title{font-size:5mm}
+.t-youth .head{border-bottom-width:1mm}
+.t-minimal{--acc:#111;--acc-soft:#f1f0ec;--f-body:'Inter',system-ui,sans-serif;--f-display:'Inter',system-ui,sans-serif;--f-hand:'Inter',system-ui,sans-serif}
+.t-minimal .head{border-bottom-width:.3mm}
+.t-minimal .title{font-weight:700;letter-spacing:-.02em}
+.t-minimal .band{color:#777}
+/* black & white */
+.bw .card{--acc:#111!important;--acc-soft:#eee!important}
+.bw .motif{filter:grayscale(1)}
+@media print{
+  html,body{background:#fff}
+  .bar{display:none}
+  #sheets{padding:0}
+  .sheet{margin:0;box-shadow:none;zoom:1!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1 id="h">Print bingo cards</h1>
+  <label>Cards per A4 <select id="per"><option value="2">2 — half A4 each</option><option value="4">4 — quarter A4 each</option></select></label>
+  <label>How many cards <input type="number" id="count" min="1" max="600" value="20"></label>
+  <label><input type="checkbox" id="bw"> Black &amp; white</label>
+  <button class="btn alt" id="shuffle">↻ Reshuffle</button>
+  <button class="btn" id="print">🖨 Print</button>
+  <span class="note" id="note"></span>
+</div>
+<div id="sheets"></div>
+<script src="/theme.js"></script>
+<script src="/print.js"></script>
+</body>
+</html>

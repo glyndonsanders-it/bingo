@@ -328,6 +328,7 @@ app.get('/', page('index.html'));
 app.get(['/host', '/host/:code'], page('host.html'));
 app.get(['/join', '/join/:code'], page('play.html'));
 app.get('/screen/:code', page('screen.html'));
+app.get('/print', page('print.html'));
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 
 const createLog = new Map(); // ip -> timestamps
