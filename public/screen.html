@@ -36,6 +36,19 @@ body.idle{cursor:none}
 .names{display:flex;flex-wrap:wrap;gap:1.2vmin;max-height:30vmin;overflow:hidden;align-content:flex-start}
 .names span{background:var(--paper);color:var(--ink);font:700 3.6vmin/1 var(--f-hand);padding:.8vmin 1.8vmin;border-radius:1.2vmin}
 .names span.new{animation:popn .6s cubic-bezier(.2,1.6,.4,1)}
+.names:not(:empty)::before{content:'Just joined';flex:1 1 100%;font:700 2.2vmin/1 var(--f-body);letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+.marquee .names-hidden{display:none}
+/* Everyone who joined scrolls along the bottom (1–3 rows; rows alternate direction). */
+#lobbyV{padding-bottom:calc(3.5vmin + var(--mq-h, 0px))}
+#lobbyV .a-qr{max-width:calc(100vh - var(--mq-h, 0px) - 28vmin);max-height:calc(100vh - var(--mq-h, 0px) - 28vmin)}
+.marquee{position:absolute;left:0;right:0;bottom:0;display:grid;gap:1.2vmin;padding:1.6vmin 0;background:rgba(0,0,0,.2);overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent);mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
+.marquee[hidden]{display:none}
+.mq-row{overflow:hidden;white-space:nowrap}
+.mq-track{display:inline-flex;gap:1.2vmin;padding-right:1.2vmin;animation:mq var(--dur,60s) linear infinite;will-change:transform}
+.mq-row:nth-child(even) .mq-track{animation-direction:reverse}
+.mq-track span{flex:none;background:var(--paper);color:var(--ink);font:700 3.1vmin/1 var(--f-hand);padding:.7vmin 1.6vmin;border-radius:1vmin}
+@keyframes mq{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.mq-track{animation:none!important;flex-wrap:wrap;white-space:normal;display:flex}.mq-row{max-height:5vmin}}
 @keyframes popn{from{transform:scale(0) rotate(-8deg)}}
 .rule{background:var(--hi);color:var(--navy);font-weight:800;font-size:3.2vmin;border-radius:1.6vmin;padding:1.2vmin 2.2vmin;justify-self:start}
 /* live */
@@ -105,6 +118,7 @@ body.idle{cursor:none}
   <div class="a-rule rule" data-rule></div>
   <div class="a-count"><span class="big-n" data-count>0</span> <span class="lbl" data-countl>players in</span></div>
   <div class="a-names names" id="names"></div>
+  <div class="marquee" id="marquee" hidden aria-label="Everyone who has joined"></div>
 </section>
 
 <section class="view" id="liveV" aria-label="Game in progress">

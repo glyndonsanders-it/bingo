@@ -25,7 +25,7 @@ Tested with **300 and 600 simulated players in one room** (see *Scale* below).
 - **Photo wall:** the newest photos stream in live on the host page, each shown whole (never cropped).
 - **Download all photos (.zip):** one click saves every uploaded photo, named like `001-Ana-with-Ben-Has a pet.jpg`. Ending the game deletes the photos, so you get a reminder to download first, both on **End game** and when confirming the winner that triggers auto-stop.
 - **Big screen** (**Open big screen** or **Copy big-screen link**): a separate full-screen page for the projector, with its own view-only link that can't control the game. It shows only audience-friendly content:
-  - **Before the start:** a giant room code and QR code, the join address, the "how to win" rule, the player count, and names popping in as people join.
+  - **Before the start:** a giant room code and QR code, the join address, the "how to win" rule, the player count, and a **"Just joined"** row. From 12 players on, **everyone's name scrolls in a marquee** along the bottom (1–3 rows, alternating directions, styled per theme; still for viewers who reduce motion). Tested with 500 names in every theme.
   - **During the game:** a full-screen **BINGO! / BLACKOUT!** celebration (with confetti) for every winner, the winners list, and the photo wall. The wall is an **auto-grid**: tiles are sized to fill the panel and every photo is shown **whole**, never cropped. When there are more photos than fit at a comfortable size, it pages through them every 8 seconds, so everyone's photo appears; a new photo jumps to the front. The host can switch photos on or off for the big screen; when off, the big-screen link can't load photos at all. A small QR stays in the corner for latecomers.
   - **After the game:** "Game over!" with a winners podium.
   - Press **Full screen** (or the F key). The mouse cursor hides itself.
@@ -114,6 +114,10 @@ BASE=http://localhost:3000 node tests/long-text.js
 
 ```bash
 BASE=http://localhost:3000 node tests/print.js
+```
+
+```bash
+BASE=http://localhost:3000 node tests/marquee.js
 ```
 
 The browser tests need `playwright`. They cover the full game flow, screenshots of every theme, the photo wall (no overlaps, whole photos, projector and iPad sizes, the zip download, saved pictures) and long questions on phones.

@@ -236,3 +236,21 @@ body>#celebrate,body>#fsBtn{position:fixed}
 .sw-team{background:#0f172a;box-shadow:inset 0 -6px 0 #2dd4bf}
 .sw-youth{background:radial-gradient(circle at 30% 30%,#ff2e88,transparent 60%),radial-gradient(circle at 75% 70%,#00e5ff,transparent 55%),#0b0820}
 .sw-minimal{background:#f6f5f2;box-shadow:inset 0 0 0 1px #dcdad3}
+
+/* lobby name marquee, per theme */
+:root[data-party="christmas"] .mq-row:nth-child(odd) .mq-track span:nth-child(3n+1){background:var(--band);color:#fff}
+:root[data-party="christmas"] .mq-row:nth-child(even) .mq-track span:nth-child(3n+2){background:var(--hi);color:var(--ink)}
+:root[data-party="christmas"] .marquee{background:rgba(200,16,46,.18);border-top:.4vmin solid var(--hi)}
+:root[data-party="fun"] .mq-track span{border-radius:999px;font-weight:700}
+:root[data-party="fun"] .mq-track span:nth-child(4n+1){background:var(--hi)}
+:root[data-party="fun"] .marquee{background:rgba(43,18,64,.2)}
+:root[data-party="team"] .mq-track span{border-radius:.5vmin;font-size:2.6vmin;font-weight:600}
+:root[data-party="team"] .marquee{background:rgba(255,255,255,.05);border-top:1px solid rgba(255,255,255,.15)}
+:root[data-party="youth"] .mq-track span{border:2px solid var(--hi);font-weight:700}
+:root[data-party="youth"] .mq-row:nth-child(even) .mq-track span{border-color:var(--band)}
+:root[data-party="youth"] .marquee{background:rgba(255,46,136,.12)}
+:root[data-party="minimal"] .marquee{background:none;border-top:1px solid var(--line)}
+:root[data-party="minimal"] .mq-track span{background:none;border:1px solid var(--line);border-radius:0;font-weight:600}
+/* keep room for the "Just joined" row above the marquee where the layout stacks more on top */
+#lobbyV .a-names{min-height:9vmin}
+:root[data-party="christmas"] #lobbyV .a-qr,:root[data-party="fun"] #lobbyV .a-qr{max-width:calc(100vh - var(--mq-h, 0px) - 46vmin);max-height:calc(100vh - var(--mq-h, 0px) - 46vmin)}

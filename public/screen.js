@@ -68,9 +68,59 @@
   }
 
   function renderNames() {
-    $('#names').innerHTML = S.recent.map((n) => `<span class="${!firstPaint && !seenNames.has(n) ? 'new' : ''}">${esc(n)}</span>`).join('');
+    const many = (S.names || []).length >= 12;
+    const recent = S.recent.slice(0, many ? 8 : 18);
+    const box = $('#names');
+    box.innerHTML = recent.map((n) => `<span class="${!firstPaint && !seenNames.has(n) ? 'new' : ''}">${esc(n)}</span>`).join('');
     S.recent.forEach((n) => seenNames.add(n));
+    if (many) {
+      // with the marquee showing, keep "Just joined" to one row of whole names
+      const chips = [...box.querySelectorAll('span')];
+      const top = chips[0] && chips[0].offsetTop;
+      chips.forEach((c) => { if (c.offsetTop > top + 4) c.remove(); });
+    }
+    renderMarquee();
   }
+  // Name marquee: everyone who joined, scrolling in 1–3 rows. Rebuilt at most every 6 s so it doesn't stutter
+  // while hundreds of people join; the "Just joined" strip shows newcomers instantly.
+  let mqBuilt = 0;
+  let mqKey = '';
+  let mqTimer = null;
+  function renderMarquee(force) {
+    const names = S && S.status === 'lobby' ? S.names || [] : [];
+    const box = $('#marquee');
+    const key = names.length + '|' + names[names.length - 1];
+    if (names.length < 12) {
+      box.hidden = true;
+      document.documentElement.style.setProperty('--mq-h', '0px');
+      mqKey = '';
+      return;
+    }
+    if (key === mqKey && !force) return;
+    const wait = 6000 - (Date.now() - mqBuilt);
+    if (wait > 0 && mqKey && !force) {
+      clearTimeout(mqTimer);
+      mqTimer = setTimeout(() => renderMarquee(true), wait);
+      return;
+    }
+    mqKey = key;
+    mqBuilt = Date.now();
+    const rows = names.length < 60 ? 1 : names.length < 200 ? 2 : 3;
+    const lists = Array.from({ length: rows }, () => []);
+    names.forEach((n, i) => lists[i % rows].push(n));
+    box.hidden = false;
+    box.innerHTML = lists.map((l) => {
+      const chips = l.map((n) => `<span>${esc(n)}</span>`).join('');
+      return `<div class="mq-row"><div class="mq-track">${chips}${chips}</div></div>`; // twice, for a seamless loop
+    }).join('');
+    const vmin = Math.min(innerWidth, innerHeight);
+    box.querySelectorAll('.mq-track').forEach((t) => {
+      const half = t.scrollWidth / 2;
+      t.style.setProperty('--dur', `${Math.max(20, half / (vmin * 0.09))}s`); // about 9% of the screen per second
+    });
+    document.documentElement.style.setProperty('--mq-h', `${box.offsetHeight}px`);
+  }
+  addEventListener('resize', () => renderMarquee(true));
   function renderWinners() {
     const w = S.winners;
     $('#wl').innerHTML = w.slice(0, 12).map((x, i) => {

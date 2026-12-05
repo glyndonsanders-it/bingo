@@ -263,6 +263,7 @@ function screenView(r) {
     showPhotos: !!r.show_photos,
     playerCount: players.length,
     recent: players.slice(-18).reverse().map((p) => labels[p.id]),
+    names: players.slice(0, 1000).map((p) => labels[p.id]), // everyone, for the lobby marquee
     stopAfter: r.stop_after,
     winners: standings(r, labels).filter((w) => w.place).slice(0, 30).map((w) => ({ name: w.name, at: w.at, place: w.place })),
     checking: standings(r, labels).filter((w) => w.status === 'pending').slice(0, 8).map((w) => w.name),
