@@ -1,0 +1,242 @@
+// Blind Game Master dashboard. Receives hostView only: public state plus counts. It never receives roles,
+// night targets, or who voted for whom, so there is nothing secret here to hide.
+(function () {
+  const { $, $$, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel } = Noir;
+  const CODE = location.pathname.startsWith('/room/') ? code() : '';
+  let KEY = hashParam('k');
+  let S = null, displayKey = '', evTab = 'log', lastPhase = '';
+
+  const PH = ['LOBBY', 'INTRO', 'NIGHT', 'DAWN', 'DISCUSSION', 'NOMINATION', 'VOTING', 'ELIMINATION', 'GAME_OVER'];
+
+  // ── Settings form (create + lobby edits) ──
+  function readForm() {
+    return {
+      title: $('#title').value,
+      mode: ($$('input[name=mode]').find((r) => r.checked) || {}).value,
+      config: {
+        city: $('#city').value, preset: $('#preset').value,
+        custom: { mafioso: +$('#cMaf').value, detective: +$('#cDet').value, nurse: +$('#cNur').value },
+        revealMode: $('#reveal').value, tieRule: $('#tie').value, nominationThreshold: +$('#thr').value, tallyDisplay: $('#tally').value,
+        allowAbstain: $('#abst').checked, detectiveFirstNight: $('#detN1').checked, nurseSelf: $('#nSelf').checked, nurseRepeat: $('#nRep').checked,
+        discussionSec: Math.round(+$('#tDisc').value * 60), nominationSec: +$('#tNom').value, votingSec: +$('#tVote').value, nightSec: +$('#tNight').value,
+      },
+    };
+  }
+  function fillForm(s) {
+    const c = s.config;
+    $('#title').value = s.title; $('#city').value = c.city; $('#preset').value = c.preset;
+    $$('input[name=mode]').forEach((r) => { r.checked = r.value === s.mode; });
+    $('#cMaf').value = c.custom.mafioso; $('#cDet').value = c.custom.detective; $('#cNur').value = c.custom.nurse;
+    $('#reveal').value = c.revealMode; $('#tie').value = c.tieRule; $('#thr').value = c.nominationThreshold; $('#tally').value = c.tallyDisplay;
+    $('#abst').checked = c.allowAbstain; $('#detN1').checked = c.detectiveFirstNight; $('#nSelf').checked = c.nurseSelf; $('#nRep').checked = c.nurseRepeat;
+    $('#tDisc').value = c.discussionSec / 60; $('#tNom').value = c.nominationSec; $('#tVote').value = c.votingSec; $('#tNight').value = c.nightSec;
+    presetUI();
+  }
+  // Preset list comes from the server catalog when available; a static copy is used before a room exists.
+  const PRESETS = { beginner: { label: 'Beginner', blurb: 'One Mafioso, a Detective and a Nurse.', min: 5, max: 8 }, standard: { label: 'Standard', blurb: 'About one Mafioso per four players.', min: 7, max: 16 }, advanced: { label: 'Advanced', blurb: 'Bigger family, two Detectives, two Nurses.', min: 12, max: 40 }, mystery: { label: 'Mystery', disabled: 'Needs the official rulebook.' }, loner: { label: 'Loner', disabled: 'Needs the Loner role rules.' }, yakuza: { label: 'Yakuza', disabled: 'Needs the Yakuza role rules.' }, custom: { label: 'Custom', blurb: 'Choose exact numbers. Bystanders fill the rest.' } };
+  function presetOptions(p) {
+    $('#preset').innerHTML = Object.entries(p).map(([k, v]) => `<option value="${k}" ${v.disabled ? 'disabled' : ''}>${esc(v.label)}${v.min ? ` (${v.min}–${v.max} players)` : ''}${v.disabled ? ' — rules pending' : ''}</option>`).join('');
+    $('#preset').value = 'standard';
+  }
+  function presetUI() {
+    const v = PRESETS[$('#preset').value] || {};
+    $('#presetBlurb').textContent = v.blurb || '';
+    $('#customBox').hidden = $('#preset').value !== 'custom';
+  }
+  presetOptions(PRESETS);
+  $('#preset').addEventListener('change', presetUI);
+  presetUI();
+  $('#pendingList').textContent = 'Jailer, Priest, Judge, Sheriff, Bodyguard, Vixen, Hypnotist, Journalist, Thug, Thief, Godfather, Lawyer, Snitch, Loner, Yakuza, Femme Fatale, Psycho and Impostor are in the catalog but can’t be dealt until their rules are confirmed from the official rulebook.';
+  $('#code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+
+  $('#sf').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('#createBtn');
+    $('#serr').textContent = '';
+    if (S) { // editing settings in the lobby
+      const r = await call(socket, 'host:config', readForm(), btn);
+      if (!r.ok) return ($('#serr').textContent = r.error);
+      toast('Settings saved.'); showDash();
+      return;
+    }
+    btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
+    const body = { ...readForm(), code: $('#code').value };
+    const res = await fetch('/api/mafia/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    btn.removeAttribute('aria-busy'); btn.disabled = false;
+    const j = res ? await res.json().catch(() => ({})) : { error: 'No connection. Try again.' };
+    if (!res || !res.ok) return ($('#serr').textContent = j.error || 'Could not create the room.');
+    try {
+      const list = JSON.parse(localStorage.getItem('mf:rooms') || '[]').filter((x) => x.code !== j.code);
+      list.unshift({ code: j.code, key: j.hostKey, title: body.title, at: Date.now() });
+      localStorage.setItem('mf:rooms', JSON.stringify(list.slice(0, 12)));
+    } catch (err) { /* ignore */ }
+    location.href = `/room/${j.code}/host#k=${j.hostKey}`;
+  });
+
+  // ── Dashboard ──
+  let socket;
+  if (!CODE) { $('#setup').hidden = false; $('#createBtn').textContent = 'Create room'; return; }
+  socket = io('/mafia');
+  connBanner(socket);
+  $('#atmo').innerHTML = sceneHTML();
+  socket.on('connect', () => {
+    socket.emit('host:auth', { code: CODE, key: KEY }, (r) => {
+      if (!r || !r.ok) { $('#badKey').hidden = false; $('#dash').hidden = true; $('#setup').hidden = true; return; }
+      displayKey = r.displayKey;
+      $('#openScreen').hidden = $('#copyScreen').hidden = false;
+      render(r.state);
+      if ($('#setup').hidden) showDash();
+    });
+  });
+  socket.on('state', render);
+  const screenUrl = () => `${location.origin}/room/${CODE}/display#d=${displayKey}`;
+  $('#openScreen').onclick = () => window.open(screenUrl(), 'mafia-screen');
+  $('#copyScreen').onclick = () => navigator.clipboard.writeText(screenUrl()).then(() => toast('Big-screen link copied.'), () => prompt('Big-screen link', screenUrl()));
+  function showDash() { $('#setup').hidden = true; $('#dash').hidden = false; }
+  $('#settingsBtn').onclick = () => {
+    if (S.phase !== 'LOBBY') return toast('Settings lock when the game starts.', true);
+    fillForm(S); $('#codeField').hidden = true; $('#createBtn').textContent = 'Save settings';
+    $('#setup').hidden = false; $('#dash').hidden = true; $('.intro h2').textContent = 'Game settings';
+  };
+
+  function dialog(title, html, yes = 'Continue') {
+    const d = $('#dlg');
+    $('#dTitle').textContent = title; $('#dBody').innerHTML = html; $('#dYes').textContent = yes;
+    return new Promise((res) => {
+      $('#dYes').onclick = () => { d.close(); res(true); };
+      $('#dNo').onclick = () => { d.close(); res(false); };
+      d.oncancel = () => res(false);
+      d.showModal();
+    });
+  }
+
+  function render(s) {
+    if (!s) return;
+    S = s; syncClock(s.serverNow);
+    if (PRESETS && s.presets) Object.assign(PRESETS, s.presets);
+    document.title = `${s.code} · ${s.title} – Mafia GM`;
+    $('#roomTitle').textContent = `Game room: ${s.code}`;
+    $('#live').className = 'pill ' + (s.phase === 'GAME_OVER' ? 'bad' : 'ok');
+    $('#live').innerHTML = `<span class="dot ${s.phase === 'GAME_OVER' ? '' : 'on'}"></span>${s.phase === 'GAME_OVER' ? 'Finished' : s.paused ? 'Paused' : 'Live'}`;
+    $('#rules').textContent = `${s.ruleset} · ${s.mode === 'host_player' ? 'GM plays too' : s.mode === 'organizer_only' ? 'Organizer' : 'GM only'}`;
+    if (s.phase !== lastPhase) { announce(`Phase: ${PHASE_LABEL[s.phase]}`); lastPhase = s.phase; }
+    // Track
+    const at = PH.indexOf(s.phase);
+    $('#track').innerHTML = PH.map((p, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}" ${i === at ? 'aria-current="step"' : ''}>${PHASE_LABEL[p]}</li>`).join('');
+    // Stage card
+    document.body.classList.toggle('night', s.phase === 'NIGHT');
+    $('#hChap').textContent = s.phase === 'NIGHT' ? `Night ${s.round}` : s.round ? `Day ${s.round}` : s.title;
+    $('#hTitle').textContent = s.narration.title;
+    $('#hNarr').textContent = s.narration.text;
+    $('#check').innerHTML = checkHTML(s);
+    // Players: public status only
+    $('#plCount').textContent = `(${s.check.alive}/${s.players.length} alive)`;
+    $('#plist').innerHTML = s.players.map((p) => {
+      let st = p.online ? 'online' : 'offline';
+      if (s.phase === 'LOBBY') st += p.ready ? ' · ready' : ' · not ready';
+      if (s.phase === 'INTRO') st += p.seenRole ? ' · seen role' : ' · hasn’t looked yet';
+      if (!p.alive) st = (p.out === 'left' ? 'left' : 'eliminated') + (p.revealed ? ` · ${p.revealed.roleName || factionLabel(p.revealed.faction)}` : '');
+      if (s.phase === 'GAME_OVER' && p.revealed) st = `${p.revealed.roleName} · ${p.alive ? 'survived' : 'eliminated'}`;
+      const btn = s.phase === 'LOBBY' ? `<button data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">Remove</button>` : (p.alive && s.phase !== 'GAME_OVER' ? `<button data-left="${esc(p.id)}" aria-label="Mark ${esc(p.name)} as left">Player left</button>` : '');
+      return `<li class="${p.alive ? '' : 'dead'}"><span class="dot ${p.online ? 'on' : ''}" aria-hidden="true"></span>${portrait(p.name)}<span class="nm">${esc(p.name)}<small>${esc(st)}</small></span>${btn}</li>`;
+    }).join('') || '<li class="muted">Nobody yet. Share the code.</li>';
+    // Lobby box
+    if (s.phase === 'LOBBY') {
+      const d = s.deckPreview;
+      const deck = d ? Object.entries(d.counts).filter(([, k]) => k).map(([id, k]) => `${k} ${id === 'mafioso' ? 'Mafioso' + (k > 1 ? 'i' : '') : id[0].toUpperCase() + id.slice(1) + (k > 1 ? 's' : '')}`).join(' · ') : '';
+      const hint = s.mode === 'host_player' ? '<p class="small">Playing too? Join on <b>your phone</b> with this code. Your role stays on your phone; this dashboard never shows it.</p>' : s.mode === 'organizer_only' ? '<p class="small">When the room is set up, use <b>More controls → Hand off control</b> to give the Game Master link to someone else. Your link then stops working.</p>' : '';
+      $('#lobbyBox').innerHTML = `<div class="card lobby"><img src="/qr/${s.code}.svg" alt="QR code to join room ${esc(s.code)}"><div><p class="eyebrow">Players join at</p><div class="code num">${esc(s.code)}</div><p class="muted small">${esc(location.host)}/join/${esc(s.code)}</p><p class="deck">Deck for ${s.players.length}: <b>${esc(deck || '—')}</b></p>${hint}</div></div>`;
+    } else $('#lobbyBox').innerHTML = '';
+    // Warnings / blockers (counts and rule problems only)
+    const w = $('#warns');
+    if (s.blockers.length) { w.className = 'warns'; w.innerHTML = `<b>Can’t continue yet</b><ul>${s.blockers.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`; }
+    else if (s.warnings.length) { w.className = 'warns soft'; w.innerHTML = `<b>Before you continue</b><ul>${s.warnings.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`; }
+    else w.innerHTML = '';
+    // Controls
+    const nb = $('#nextBtn');
+    const label = s.phase === 'LOBBY' ? 'Deal roles & begin' : s.phase === 'GAME_OVER' ? 'Game over' : s.next === 'DAWN' ? 'Wake the city (resolve night) →' : s.next === 'ELIMINATION' ? 'Close voting & count →' : s.phase === 'NOMINATION' && s.next === 'NIGHT' ? 'End day without a vote →' : `Next: ${PHASE_LABEL[s.next]} →`;
+    nb.textContent = label;
+    nb.disabled = s.phase === 'GAME_OVER' || !!s.blockers.length || s.paused;
+    $('#pauseBtn').textContent = s.paused ? 'Resume' : 'Pause';
+    $('#pauseBtn').disabled = s.phase === 'GAME_OVER';
+    $('#extBtn').disabled = s.phase === 'GAME_OVER' || s.phase === 'LOBBY';
+    $('#settingsBtn').disabled = s.phase !== 'LOBBY';
+    $('#endBtn').disabled = s.phase === 'GAME_OVER';
+    $('#handoffBtn').hidden = s.mode !== 'organizer_only';
+    renderFeed();
+    tick();
+  }
+  function checkHTML(s) {
+    const c = s.check;
+    const meter = (a, b, label) => `<span>${label}</span><span class="meter" aria-hidden="true"><i style="width:${b ? (a / b) * 100 : 0}%"></i></span><span class="num">${a} / ${b}</span>`;
+    switch (s.phase) {
+      case 'LOBBY': return meter(c.ready, c.total, 'Ready');
+      case 'INTRO': return meter(c.seen, c.total, 'Seen their role');
+      case 'NIGHT': return meter(c.done, c.alive, 'Finished tonight');
+      case 'NOMINATION': return meter(c.nominated, c.alive, 'Nominated');
+      case 'VOTING': return meter(c.voted, c.alive, 'Voted');
+      case 'GAME_OVER': return s.outcome && s.outcome.winner ? `<span>${s.outcome.winner === 'town' ? 'Town' : 'Mafia'} wins</span>` : '<span>Ended by host</span>';
+      default: return '';
+    }
+  }
+  function renderFeed() {
+    const items = evTab === 'log' ? S.log : S.audit;
+    $('#feed').innerHTML = items.slice().reverse().map((l) => `<li class="${l.kind === 'death' ? 'death' : ''}"><time>${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>${esc(l.text)}</li>`).join('');
+  }
+  $$('.evtabs button').forEach((b) => b.addEventListener('click', () => {
+    evTab = b.dataset.ev;
+    $$('.evtabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    renderFeed();
+  }));
+
+  // Next: the server validates; warnings come back for an explicit confirm.
+  $('#nextBtn').onclick = async () => {
+    const btn = $('#nextBtn');
+    let r = await call(socket, 'host:advance', { seq: S.seq }, btn);
+    if (r.needsConfirm) {
+      if (!(await dialog('Continue anyway?', `<ul>${r.warnings.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`))) return;
+      r = await call(socket, 'host:advance', { seq: S.seq, force: true }, btn);
+    }
+    if (!r.ok && !r.stale) toast(r.error, true);
+  };
+  $('#pauseBtn').onclick = async (e) => { const r = await call(socket, S.paused ? 'host:resume' : 'host:pause', {}, e.currentTarget); if (!r.ok) toast(r.error, true); };
+  $('#extBtn').onclick = async (e) => { const r = await call(socket, 'host:extend', { sec: 60 }, e.currentTarget); if (!r.ok) toast(r.error, true); };
+  $('#replayBtn').onclick = async (e) => { await call(socket, 'host:replay', {}, e.currentTarget); toast('Narration replayed on the big screen.'); };
+  $('#editBtn').onclick = () => { $('#nT').value = S.narration.title; $('#nX').value = S.narration.text; $('#narrDlg').showModal(); };
+  $('#nNo').onclick = () => $('#narrDlg').close();
+  $('#nYes').onclick = async (e) => { const r = await call(socket, 'host:narrate', { title: $('#nT').value, text: $('#nX').value }, e.currentTarget); if (r.ok) $('#narrDlg').close(); else toast(r.error, true); };
+  $('#endBtn').onclick = async () => {
+    if (!(await dialog('End the game now?', 'Every role will be revealed to everyone. This can’t be undone.', 'End game'))) return;
+    const r = await call(socket, 'host:end', { confirm: true }); if (!r.ok) toast(r.error, true);
+  };
+  $('#handoffBtn').onclick = async () => {
+    if (!(await dialog('Hand off control?', 'You get a new Game Master link to give to the person running the game. <b>This page and your current link stop working.</b> You still won’t see any roles.', 'Create new link'))) return;
+    const r = await call(socket, 'host:handoff', {});
+    if (!r.ok) return toast(r.error, true);
+    const url = `${location.origin}/room/${CODE}/host#k=${r.hostKey}`;
+    try { localStorage.setItem('mf:rooms', JSON.stringify(JSON.parse(localStorage.getItem('mf:rooms') || '[]').filter((x) => x.code !== CODE))); } catch (e) {}
+    document.body.innerHTML = `<main class="setup"><div class="card"><h2 class="serif">Control handed off</h2><p>Send this link to the new Game Master. It's the only working host link now.</p><p><input style="width:100%" readonly value="${esc(url)}" onclick="this.select()"></p><button class="btn gold" onclick="navigator.clipboard.writeText('${esc(url)}')">Copy link</button> <a class="btn ghost" href="/">Back to games</a></div></main>`;
+  };
+  $('#plist').addEventListener('click', async (e) => {
+    const k = e.target.closest('[data-kick]'), l = e.target.closest('[data-left]');
+    if (k) {
+      const p = S.players.find((x) => x.id === k.dataset.kick);
+      if (!(await dialog(`Remove ${p.name}?`, 'They leave the lobby and their seat stops working.', 'Remove'))) return;
+      const r = await call(socket, 'host:kick', { playerId: p.id }); if (!r.ok) toast(r.error, true);
+    }
+    if (l) {
+      const p = S.players.find((x) => x.id === l.dataset.left);
+      if (!(await dialog(`Mark ${p.name} as left?`, `Use this only if ${esc(p.name)} has really left. They are removed from play like an elimination, and the reveal setting applies. It's written to the audit log.`, 'Mark as left'))) return;
+      const r = await call(socket, 'host:left', { playerId: p.id, confirm: true }); if (!r.ok) toast(r.error, true);
+    }
+  });
+
+  function tick() {
+    if (!S) return;
+    const ms = remainingMs(S.timer);
+    $('#hTimer').textContent = ms == null ? '' : ms === 0 ? "Time's up" : fmt(ms);
+    $('#hTimer').classList.toggle('low', ms != null && ms <= 10000);
+  }
+  setInterval(tick, 250);
+  document.addEventListener('keydown', (e) => { if (e.key === 'n' && e.altKey) $('#nextBtn').click(); });
+})();

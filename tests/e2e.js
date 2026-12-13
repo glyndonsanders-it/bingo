@@ -70,7 +70,7 @@ const CODE = (process.env.CODE || 'T' + Math.random().toString(36).slice(2, 6)).
     const ctx = await browser.newContext({ ...devices['Pixel 7'] });
     const p = await ctx.newPage();
     watch(p, nm);
-    if (i === 0) { await p.goto(BASE); await p.fill('#code', CODE.toLowerCase()); await p.click('button:has-text("Join room")'); }
+    if (i === 0) { await p.goto(BASE); await p.click('#joinBtn'); await p.fill('#code', CODE.toLowerCase()); await p.click('#jf .btn.pri'); }
     else await p.goto(`${BASE}/join/${CODE}`);
     await p.fill('#name', nm);
     await p.click('#go');

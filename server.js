@@ -133,7 +133,7 @@ function genCode() {
   for (let len = 5; ; ) {
     let c = '';
     for (let i = 0; i < len; i++) c += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
-    if (!q.room.get(c)) return c;
+    if (!codeTaken(c)) return c;
   }
 }
 function normCode(c) {
@@ -324,14 +324,25 @@ const pub = path.join(__dirname, 'public');
 
 app.use('/fonts/bricolage', express.static(path.join(__dirname, 'node_modules/@fontsource/bricolage-grotesque/files'), { maxAge: '30d', immutable: true }));
 app.use('/fonts/caveat', express.static(path.join(__dirname, 'node_modules/@fontsource/caveat/files'), { maxAge: '30d', immutable: true }));
-for (const f of ['mountains-of-christmas', 'fredoka', 'inter', 'bungee']) {
+for (const f of ['mountains-of-christmas', 'fredoka', 'inter', 'bungee', 'cormorant-garamond']) {
   app.use(`/fonts/${f}`, express.static(path.join(__dirname, `node_modules/@fontsource/${f}/files`), { maxAge: '30d', immutable: true }));
 }
 app.use(express.static(pub, { index: false, maxAge: '5m' }));
+// Other games share the room-code space, the QR route and the home-page join box.
+const mafia = require('./games/mafia/routes')({ app, io, db, express, QRCode, pub, otherCodeTaken: (c) => !!q.room.get(c), log: (m) => console.log(`[${new Date().toISOString()}] ${m}`) });
+const codeTaken = (c) => !!q.room.get(c) || mafia.exists(c);
 const page = (f) => (req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(pub, f)); };
 app.get('/', page('index.html'));
 app.get(['/host', '/host/:code'], page('host.html'));
+app.get('/join/:code', (req, res, next) => (mafia.exists(req.params.code) ? res.redirect(mafia.lookup(req.params.code).url) : next()));
 app.get(['/join', '/join/:code'], page('play.html'));
+app.get('/api/lookup/:code', (req, res) => {
+  const code = normCode(req.params.code);
+  if (q.room.get(code)) return res.json({ game: 'bingo', url: `/join/${code}` });
+  const m = mafia.lookup(code);
+  if (m) return res.json(m);
+  res.status(404).json({ error: 'No room with that code' });
+});
 app.get('/screen/:code', page('screen.html'));
 app.get('/print', page('print.html'));
 app.get('/healthz', (req, res) => res.json({ ok: true }));
@@ -347,7 +358,7 @@ app.post('/api/rooms', express.json({ limit: '64kb' }), (req, res) => {
   if (req.body.code) {
     code = normCode(req.body.code);
     if (!code) return res.status(400).json({ error: 'Room codes use letters and numbers only (max 5)' });
-    if (q.room.get(code)) return res.status(409).json({ error: `Room code ${code} is already taken — try another` });
+    if (codeTaken(code)) return res.status(409).json({ error: `Room code ${code} is already taken — try another` });
   } else code = genCode();
   const key = rid(18);
   q.insertRoom.run(code, key, s.title, s.size, s.free ? 1 : 0, JSON.stringify(s.prompts), s.winMode, s.verify ? 1 : 0, s.stopAfter, now());
@@ -504,8 +515,9 @@ app.get('/photo/:code/:pid/:cell.jpg', (req, res) => {
 
 app.get('/qr/:code.svg', async (req, res) => {
   const code = normCode(req.params.code);
-  if (!q.room.get(code)) return res.sendStatus(404);
-  const url = `${req.protocol}://${req.get('host')}/join/${code}`;
+  const target = q.room.get(code) ? `/join/${code}` : mafia.qrUrl(code);
+  if (!target) return res.sendStatus(404);
+  const url = `${req.protocol}://${req.get('host')}${target}`;
   res.type('image/svg+xml').set('Cache-Control', 'public, max-age=3600');
   res.send(await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#14163a', light: '#ffffff' } }));
 });

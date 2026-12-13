@@ -1,0 +1,100 @@
+@font-face{font-family:'Cormorant Garamond';font-weight:500;font-display:swap;src:url(/fonts/cormorant-garamond/cormorant-garamond-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-weight:500;font-style:italic;font-display:swap;src:url(/fonts/cormorant-garamond/cormorant-garamond-latin-500-italic.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-weight:700;font-display:swap;src:url(/fonts/cormorant-garamond/cormorant-garamond-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url(/fonts/inter/inter-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url(/fonts/inter/inter-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-weight:700;font-display:swap;src:url(/fonts/inter/inter-latin-700-normal.woff2) format('woff2')}
+
+/* Crime-noir tokens (DESIGN_SYSTEM.md). Gold is an accent; ivory carries text. */
+:root{
+  --bg:#090807;--surface:#15110F;--surface-raised:#211916;--burgundy:#651C25;--burgundy-bright:#8C2632;
+  --gold:#C89B45;--gold-light:#E6C47A;--ivory:#F2E8D5;--muted:#A99B89;--success:#5C9B78;--danger:#C94A4A;
+  --line:rgba(200,155,69,.28);--line-soft:rgba(242,232,213,.12);
+  --f-serif:'Cormorant Garamond','Playfair Display',Georgia,serif;--f-sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ivory);font-family:var(--f-sans);line-height:1.45;-webkit-tap-highlight-color:transparent}
+a{color:var(--gold-light)}
+:focus-visible{outline:3px solid var(--gold-light);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+.serif{font-family:var(--f-serif)}
+.eyebrow{font:600 .72rem/1.2 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+.muted{color:var(--muted)}
+
+/* Ornamental gold divider: ── ◆ ── */
+.orn{display:flex;align-items:center;gap:12px;color:var(--gold);margin:10px auto;max-width:420px}
+.orn::before,.orn::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.orn i{width:7px;height:7px;transform:rotate(45deg);border:1px solid var(--gold);display:block}
+
+/* Buttons: every state is visible without relying on colour alone */
+.btn{font:600 1rem/1 var(--f-sans);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:12px 20px;border-radius:10px;border:1px solid var(--line);background:var(--surface-raised);color:var(--ivory);cursor:pointer;text-decoration:none;touch-action:manipulation;transition:background .15s,border-color .15s}
+.btn:hover:not(:disabled){border-color:var(--gold)}
+.btn.gold{background:linear-gradient(180deg,var(--gold-light),var(--gold));color:#1a1206;border-color:transparent}
+.btn.gold:hover:not(:disabled){filter:brightness(1.06)}
+.btn.red{background:var(--burgundy);border-color:var(--burgundy-bright)}
+.btn.ghost{background:transparent}
+.btn.big{font-size:1.15rem;min-height:56px;padding:16px 26px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn[aria-busy="true"]{opacity:.7;cursor:progress}
+.btn[aria-busy="true"]::after{content:'';width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.card{background:var(--surface);border:1px solid var(--line-soft);border-radius:14px;padding:16px}
+.card h2,.card h3{margin:0 0 8px}
+input,select,textarea{font:inherit;color:var(--ivory);background:#0f0c0a;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+label{font-weight:600;font-size:.92rem}
+.field{display:grid;gap:6px;margin:0 0 14px;min-width:0}
+.field input,.field select,.field textarea{width:100%;min-width:0}
+.err{color:#f08a8a;font-weight:600;min-height:1.3em;margin:6px 0}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.8rem;font-weight:600;color:var(--ivory);background:rgba(0,0,0,.25)}
+.pill.ok{border-color:rgba(92,155,120,.6);color:#a5dcbc}
+.pill.bad{border-color:rgba(201,74,74,.6);color:#f2a5a5}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.dot.on{background:var(--success)}
+
+/* Toasts & connection banner */
+.toasts{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);z-index:90;display:grid;gap:8px;width:min(92vw,440px);pointer-events:none}
+.toast{background:var(--surface-raised);border:1px solid var(--gold);color:var(--ivory);border-radius:12px;padding:12px 14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:fadein .25s ease-out}
+.toast.bad{border-color:var(--danger)}
+.conn{position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--burgundy);color:var(--ivory);text-align:center;padding:8px 12px;font-weight:600;font-size:.9rem}
+@keyframes fadein{from{opacity:0;transform:translateY(-6px)}}
+
+/* Portrait: original fedora silhouette in a gold ring */
+.portrait{position:relative;width:var(--pz,56px);aspect-ratio:1;border-radius:50%;border:2px solid var(--gold);background:radial-gradient(circle at 50% 35%,#3a2a22,#120d0b 70%);overflow:hidden;display:block}
+.portrait svg{position:absolute;inset:12% 10% 0;width:80%;height:88%;fill:#060504}
+.portrait .ini{position:absolute;right:-2px;bottom:-2px;background:var(--surface-raised);border:1px solid var(--gold);color:var(--gold-light);font:700 .62rem/1 var(--f-sans);border-radius:999px;padding:3px 5px}
+.dead .portrait{filter:grayscale(1) brightness(.55);border-color:#5a4c40}
+.dead .portrait::after{content:'';position:absolute;inset:0;background:linear-gradient(45deg,transparent 47%,var(--danger) 47%,var(--danger) 53%,transparent 53%)}
+
+/* Atmosphere: skyline, moon, rain (restrained; off for reduced motion) */
+.scene{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#3b1016 0%,#1a0b0d 38%,#090807 75%)}
+.scene .moon{position:absolute;width:9vmin;aspect-ratio:1;border-radius:50%;right:7%;top:7%;background:radial-gradient(circle at 40% 40%,#f6ead0,#c9b48c 60%,#8d7a5c);box-shadow:0 0 6vmin rgba(246,234,208,.25);opacity:.85}
+.scene .sky{position:absolute;left:0;right:0;bottom:0;height:62%;width:100%}
+.scene .rain{position:absolute;inset:0;background-image:repeating-linear-gradient(103deg,rgba(242,232,213,.07) 0 1px,transparent 1px 22px);background-size:200% 200%;animation:rain .7s linear infinite;mix-blend-mode:screen;pointer-events:none}
+.scene .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75));pointer-events:none}
+.night .scene{background:radial-gradient(120% 90% at 50% 0%,#141a2e 0%,#0b0d16 40%,#050506 75%)}
+.night .scene .moon{opacity:1;box-shadow:0 0 9vmin rgba(200,210,255,.25)}
+@keyframes rain{to{background-position:-60px 220px}}
+
+/* Bottom tab bar (player) */
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(13,10,9,.96);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:40}
+.tabs button{background:none;border:0;color:var(--muted);font:600 .72rem/1.1 var(--f-sans);padding:9px 2px 10px;display:grid;justify-items:center;gap:4px;cursor:pointer;min-height:56px;position:relative}
+.tabs button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+.tabs button[aria-selected="true"]{color:var(--gold-light)}
+.tabs button[aria-selected="true"]::before{content:'';position:absolute;top:0;left:30%;right:30%;height:2px;background:var(--gold)}
+.tabs .badge{position:absolute;top:6px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:var(--burgundy-bright);border:1px solid var(--gold-light)}
+
+dialog{background:var(--surface);color:var(--ivory);border:1px solid var(--gold);border-radius:16px;padding:20px;width:min(92vw,400px)}
+dialog::backdrop{background:rgba(0,0,0,.72)}
+dialog h3{font:700 1.5rem/1.15 var(--f-serif);margin:0 0 6px}
+dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .scene .rain{display:none}
+}

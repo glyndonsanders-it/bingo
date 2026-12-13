@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY server.js ./
+COPY games ./games
 COPY public ./public
 RUN mkdir -p /data && chown -R node:node /data /app
 USER node

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090807">
+<title>Mafia – Story Display</title>
+<link rel="stylesheet" href="/mafia/noir.css">
+<link rel="stylesheet" href="/mafia/display.css">
+</head>
+<body class="disp">
+<div class="stage" id="stage">
+  <section class="main scene" id="main">
+    <div class="atmo" id="atmo"></div>
+    <div class="content">
+      <p class="eyebrow chapter" id="chapter"></p>
+      <div class="orn"><i></i></div>
+      <h1 id="title" class="serif"></h1>
+      <p id="narr" class="narr serif"></p>
+      <div class="orn"><i></i></div>
+      <div id="panel" class="panel"></div>
+    </div>
+    <div class="people" id="people" aria-label="Players"></div>
+  </section>
+  <aside class="side" aria-label="Game status">
+    <p class="eyebrow">Game status</p>
+    <div class="phase"><span id="phIcon" class="ph-icon" aria-hidden="true"></span><span id="phLabel"></span></div>
+    <div id="timer" class="timer num" aria-live="off"></div>
+    <ol class="timeline" id="timeline"></ol>
+    <div class="side-foot">
+      <div id="deck" class="deck"></div>
+      <p class="room">Room <b id="code" class="num"></b></p>
+    </div>
+  </aside>
+</div>
+<div class="over" id="reveal" hidden aria-live="assertive"></div>
+<div class="over pause" id="pause" hidden><div><p class="eyebrow">Intermission</p><h2 class="serif">Paused</h2><p class="muted">The Game Master will resume shortly.</p></div></div>
+<div class="over pause" id="bad" hidden><div><h2 class="serif">Big-screen link not valid</h2><p class="muted">Open the big screen again from the Game Master dashboard.</p></div></div>
+<button id="fs" class="btn ghost fsbtn">Full screen (F)</button>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/mafia/common.js"></script>
+<script src="/mafia/display.js"></script>
+</body>
+</html>

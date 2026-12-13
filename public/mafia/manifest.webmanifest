@@ -1,0 +1,10 @@
+{
+  "name": "Party Games – Mafia",
+  "short_name": "Mafia",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090807",
+  "theme_color": "#090807",
+  "icons": [{ "src": "/mafia/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

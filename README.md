@@ -1,3 +1,64 @@
+# Party Console: Human Bingo and Mafia
+
+The home page (`/`) is a console-style game picker. Use ← → or a game controller to choose a game, then **Host** it or **Join with code**. One join box works for every game: the server knows which game a code belongs to. "My rooms" lists the rooms you host on this device, in both games. Every game shares the room-code space, the QR codes and the big-screen idea: phones play, and the TV shows what everyone should see.
+
+| Game | Host | Phones | Big screen |
+|---|---|---|---|
+| Human Bingo | `/host` | `/join/CODE` | `/screen/CODE#d=…` |
+| Mafia | `/mafia/new` → `/room/CODE/host#k=…` | `/room/CODE/play` (the QR's `/join/CODE` redirects there) | `/room/CODE/display#d=…` |
+
+## Mafia
+
+A cinematic social-deduction game with a **blind Game Master**. The server deals the roles. The GM dashboard runs the story but never receives who is who.
+
+**Three screens**
+- **Story display (TV):** a 16:9 noir scene with a rainy skyline, the chapter and phase title, narration, a server-timed countdown, a phase timeline, player portraits, and the deck composition. It covers the lobby with QR and code, introduction, night, dawn, discussion, nomination counts, voting progress ("5 of 8 votes in"), vote tallies (counts only, never who voted), a full-screen elimination reveal, pause, and the epilogue, where every role is revealed. Press F for full screen.
+- **Player phone:**
+  - **Role:** press and hold to reveal your role; the card hides when you let go. It shows faction, ability and, for Mafia, teammates.
+  - **Night:** a night action with a confirm step, a lock state, and teammates' picks for the Mafia.
+  - **Day:** nominating and voting, both final.
+  - **Tabs:** private history (Detective results), the public log, and connection status. Your seat survives refreshes and reconnects.
+  - Works at 320 px wide.
+- **Game Master dashboard:** the phase track, a big **Next** button, pause and resume, +1 min, and editing or replaying the narration.
+  - Checklist bars show counts only ("Finished tonight 5 / 7"), so the GM sees who hasn't acted without learning roles or targets.
+  - Players show online/ready status, and the public event feed and audit log sit alongside.
+  - Exceptional actions (remove a player in the lobby, "Player left", end game, hand off control) ask for confirmation and are written to the audit log.
+
+**Hosting modes:** Game Master only; Game Master who also plays (they join on their own phone, and the dashboard stays blind); Organizer (sets up, then **hands off control**: a new GM link is issued and the old one stops working; the organizer never gets a seat or a role).
+
+**Rules (ruleset `classic-basic@1`).** Playable roles: Mafioso, Detective, Nurse and Bystander, using general social-deduction conventions.
+- No kill on the first night. The Mafia must agree unanimously, otherwise nobody dies.
+- Votes are secret, final, and decided by plurality.
+- Ties: nobody is eliminated, or one revote (house rule).
+- Reveal mode on elimination: full role, faction only, or nothing.
+- Presets: Beginner, Standard, Advanced and Custom. They are validated, with warnings shown and impossible decks blocked, never "fixed" silently.
+- The other 18 roles named in the brief are in the catalog but **can't be dealt until their rules are confirmed**. See [RULES_GAPS.md](RULES_GAPS.md) for every open rules question.
+
+**Security model**
+- The engine (`games/mafia/engine.js`) keeps public state (`G.pub`) and secrets (`G.sec`: roles, night actions, who voted for whom, private results) apart.
+- The GM and the TV get views built from public state plus counts. Each phone gets only its own slice. Nothing secret is sent and then hidden with CSS.
+- Separate socket rooms per audience. Each phone receives its own state; there is no shared channel carrying state.
+- The host key and player tokens are stored hashed. Every action re-checks the session, the phase, eligibility and targets.
+- Next requests carry a sequence number, so a double click advances once. Votes have a database uniqueness constraint (immutable record).
+- Secrets live in a separate `mafia_secrets` table. Finished games are deleted after 7 days, and abandoned ones after 3.
+- Games survive a server restart.
+
+**Tech note:** the brief suggested Next.js, Supabase and Vercel. To keep everything in **one app on the existing Railway deployment** (one link, one QR flow, one database), Mafia runs inside the current Node, Express, Socket.IO and SQLite server. It adds no new dependencies apart from a font package. Validation is hand-written, tests use the built-in `node:test` plus Playwright, and the app is installable as a PWA (manifest plus a small service worker that never caches game data).
+
+```bash
+node --test tests/mafia-engine.test.js
+```
+
+```bash
+BASE=http://localhost:3000 node tests/mafia-security.js
+```
+
+```bash
+BASE=http://localhost:3000 node tests/mafia-e2e.js
+```
+
+---
+
 # Find Someone Who… — Human Bingo with live rooms
 
 A mingling bingo game for big groups. The host builds a card from fully editable categories, creates a room with a **short code (up to 5 letters/numbers)**, and puts the code and QR code on screen. Players join on their phones, find people who fit each square, add a name or photo, and call bingo when they complete a row, column or diagonal.
@@ -40,7 +101,7 @@ Tested with **300 and 600 simulated players in one room** (see *Scale* below).
   - Every card is shuffled differently and has a name line, the win rule, and a writing line in every square. Long questions shrink to fit.
   - Dashed cut lines show where to cut. Print at 100%.
 
-**Players** (`/join/CODE`, or type the code on the home page)
+**Players** (`/join/CODE`, or **Join with code** on the home page)
 - **Long questions** always show in full: square text shrinks to fit (never below 10 px), and a row grows taller when it has to.
 - **Photo first, then the name:** tapping an empty square opens the phone's camera/photo picker straight away, then the name box appears (already focused) with the photo shown. If they close the picker, they can still just type a name. Tapping a filled square opens it for checking or editing.
 - Progress syncs to the server, so refreshing or losing signal doesn't lose the card. Changes made offline sync on reconnect.

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090807">
+<link rel="icon" href="/mafia/icon.svg" type="image/svg+xml">
+<title>Mafia – Game Master</title>
+<link rel="stylesheet" href="/mafia/noir.css">
+<link rel="stylesheet" href="/mafia/host.css">
+</head>
+<body class="host">
+<header class="bar">
+  <a href="/" class="home" aria-label="Back to all games">◆</a>
+  <h1 class="serif" id="roomTitle">Mafia</h1>
+  <span class="pill" id="live"></span>
+  <span class="pill" id="rules"></span>
+  <span class="spacer"></span>
+  <button class="btn ghost" id="openScreen" hidden>Open big screen</button>
+  <button class="btn ghost" id="copyScreen" hidden>Copy big-screen link</button>
+</header>
+
+<!-- Setup wizard (new room) and lobby settings share this form -->
+<main id="setup" class="setup" hidden>
+  <div class="intro"><p class="eyebrow">New game</p><h2 class="serif">Set the scene</h2><p class="muted">You run the story as a <b>blind Game Master</b>: the server deals the roles, and this dashboard never shows who is who.</p></div>
+  <form id="sf" class="grid2">
+    <section class="card">
+      <h3>Room</h3>
+      <div class="field"><label for="title">Game name</label><input id="title" maxlength="40" value="Mafia Night"></div>
+      <div class="field" id="codeField"><label for="code">Room code (optional, up to 5)</label><input id="code" maxlength="5" class="num" placeholder="Random" autocapitalize="characters"></div>
+      <div class="field"><label for="city">City name (used in the story)</label><input id="city" maxlength="24" value="Port Noir"></div>
+      <fieldset class="field"><legend>Who is hosting?</legend>
+        <label class="opt"><input type="radio" name="mode" value="moderator_only" checked> <span><b>Game Master only</b><br><small>You run the game and don't play.</small></span></label>
+        <label class="opt"><input type="radio" name="mode" value="host_player"> <span><b>Game Master who also plays</b><br><small>You join on your phone like everyone else. Your role lives only on your phone.</small></span></label>
+        <label class="opt"><input type="radio" name="mode" value="organizer_only"> <span><b>Organizer</b><br><small>Set up the room, then hand control to someone else. You get no role and no secrets.</small></span></label>
+      </fieldset>
+    </section>
+    <section class="card">
+      <h3>Roles</h3>
+      <div class="field"><label for="preset">Preset</label><select id="preset"></select><small class="muted" id="presetBlurb"></small></div>
+      <div id="customBox" class="counts" hidden>
+        <label>Mafiosi <input type="number" id="cMaf" min="1" max="20" value="2"></label>
+        <label>Detectives <input type="number" id="cDet" min="0" max="10" value="1"></label>
+        <label>Nurses <input type="number" id="cNur" min="0" max="10" value="1"></label>
+        <small class="muted">Bystanders fill the remaining seats.</small>
+      </div>
+      <details class="pending"><summary>Other roles (rules pending)</summary><p class="muted small" id="pendingList"></p></details>
+      <h3 style="margin-top:14px">Rules</h3>
+      <div class="field"><label for="reveal">When someone is eliminated, reveal</label><select id="reveal"><option value="full">their role</option><option value="faction">only Mafia or Town</option><option value="none">nothing</option></select></div>
+      <div class="field"><label for="tie">If the vote ties</label><select id="tie"><option value="none">nobody is eliminated</option><option value="revote">one second vote between the tied names (house rule)</option></select></div>
+      <div class="field"><label for="thr">Nominations needed to stand trial</label><input type="number" id="thr" min="1" max="5" value="1"></div>
+      <div class="field"><label for="tally">After voting, show</label><select id="tally"><option value="counts">the vote counts (never who voted)</option><option value="result">only the result</option></select></div>
+      <label class="chk"><input type="checkbox" id="abst" checked> Players may abstain</label>
+      <label class="chk"><input type="checkbox" id="detN1" checked> Detective investigates on the first night</label>
+      <label class="chk"><input type="checkbox" id="nSelf" checked> Nurse may protect themself <small class="muted">(house rule)</small></label>
+      <label class="chk"><input type="checkbox" id="nRep" checked> Nurse may protect the same person two nights running <small class="muted">(house rule)</small></label>
+    </section>
+    <section class="card">
+      <h3>Timers</h3>
+      <p class="muted small">Timers guide the pace; you advance when you're ready. 0 = no timer.</p>
+      <div class="counts">
+        <label>Discussion (min) <input type="number" id="tDisc" min="0" max="60" value="5"></label>
+        <label>Nominations (sec) <input type="number" id="tNom" min="0" max="1800" value="90"></label>
+        <label>Voting (sec) <input type="number" id="tVote" min="0" max="1800" value="60"></label>
+        <label>Night (sec) <input type="number" id="tNight" min="0" max="900" value="0"></label>
+      </div>
+      <p class="err" id="serr" role="alert"></p>
+      <button class="btn gold big block" id="createBtn">Create room</button>
+    </section>
+  </form>
+</main>
+
+<main id="dash" class="dash" hidden>
+  <ol class="track" id="track" aria-label="Phases"></ol>
+  <div class="cols">
+    <section class="card col players" aria-labelledby="plH">
+      <h2 id="plH" class="eyebrow">Players <span id="plCount" class="num"></span></h2>
+      <ul id="plist"></ul>
+    </section>
+    <section class="col center">
+      <div class="card stagecard scene" id="stagecard">
+        <div class="atmo" id="atmo"></div>
+        <div class="inner">
+          <p class="eyebrow" id="hChap"></p>
+          <h2 class="serif" id="hTitle"></h2>
+          <p class="serif narr" id="hNarr"></p>
+          <div class="num htimer" id="hTimer" aria-live="off"></div>
+          <div class="check" id="check" role="status"></div>
+        </div>
+      </div>
+      <div id="lobbyBox"></div>
+      <div class="warns" id="warns" role="alert"></div>
+      <div class="controls">
+        <button class="btn gold big" id="nextBtn"></button>
+        <button class="btn" id="pauseBtn">Pause</button>
+        <button class="btn" id="extBtn">+1 min</button>
+        <button class="btn ghost" id="replayBtn">Replay narration</button>
+        <button class="btn ghost" id="editBtn">Edit narration</button>
+      </div>
+      <details class="card more"><summary>More controls</summary>
+        <div class="morebody">
+          <button class="btn ghost" id="settingsBtn">Edit settings</button>
+          <button class="btn ghost" id="handoffBtn">Hand off control</button>
+          <button class="btn red" id="endBtn">End game</button>
+        </div>
+        <p class="muted small">“Player left” is on each player in the list. Every exceptional action asks for confirmation and is written to the audit log.</p>
+      </details>
+    </section>
+    <section class="card col events" aria-labelledby="evH">
+      <div class="evtabs" role="tablist"><button role="tab" aria-selected="true" data-ev="log" id="evH">Game events</button><button role="tab" aria-selected="false" data-ev="audit">Audit log</button></div>
+      <ol id="feed" class="feed"></ol>
+    </section>
+  </div>
+</main>
+
+<main id="badKey" class="setup" hidden><div class="card"><h2 class="serif">This host link isn't valid</h2><p class="muted">Open the room from the device you created it on, or ask the organizer for the current Game Master link.</p><a class="btn gold" href="/mafia/new">Create a new room</a></div></main>
+
+<dialog id="dlg"><h3 id="dTitle"></h3><div id="dBody" class="muted"></div><div class="row"><button class="btn ghost" id="dNo">Cancel</button><button class="btn gold" id="dYes">Continue</button></div></dialog>
+<dialog id="narrDlg"><h3>Edit narration</h3><p class="muted small">Public text only. It appears on the big screen and phones.</p>
+  <div class="field"><label for="nT">Title</label><input id="nT" maxlength="60"></div>
+  <div class="field"><label for="nX">Text</label><textarea id="nX" maxlength="280" rows="4"></textarea></div>
+  <div class="row"><button class="btn ghost" id="nNo">Cancel</button><button class="btn gold" id="nYes">Publish</button></div></dialog>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/mafia/common.js"></script>
+<script src="/mafia/host.js"></script>
+</body>
+</html>
