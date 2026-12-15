@@ -7,7 +7,7 @@
 // These are our own mechanics, not verified rules. A corrected rulebook becomes a new ruleset version.
 //
 // Night order (engine.js): jail → block → protect/guard/defend → investigate/snoop/autopsy/expose
-//   → mark/silence → attacks → death effects. Each role has card art at /mafia/cards/<id>.jpg (Mafioso uses the Thug's).
+//   → mark/silence → attacks → death effects. Card art: /mafia/cards/<id>.jpg (the Mafioso has none yet; it gets a drawn noir card).
 
 const ROLES = {
   // ── Town (green) ──
@@ -32,7 +32,7 @@ const ROLES = {
   lawyer: { faction: 'town', category: 'Protective', summary: 'Each night, take on a client. If the town votes your client out the next day, you get them acquitted.',
     ability: { kind: 'defend', verb: 'Defend', title: 'Choose your client', help: 'If they are voted out tomorrow, the verdict is overturned.', targets: 'alive_any' } },
   // ── Mafia (red) ──
-  mafioso: { faction: 'mafia', category: 'Killing', summary: 'Each night, choose a victim with your family.', ability: null, art: 'thug' },
+  mafioso: { faction: 'mafia', category: 'Killing', summary: 'Each night, choose a victim with your family.', ability: null, art: null },
   godfather: { faction: 'mafia', category: 'Leader', summary: 'You lead the family: your pick is the kill. You look innocent to the Detective.',
     leader: true, appearsInnocent: true, ability: null },
   thug: { faction: 'mafia', category: 'Muscle', summary: 'Kill with your family. You survive the first attack against you.', toughOnce: true, ability: null },
@@ -60,7 +60,7 @@ const NAMES = { femme_fatale: 'Femme Fatale' };
 for (const [id, r] of Object.entries(ROLES)) {
   r.id = id;
   r.name = NAMES[id] || id[0].toUpperCase() + id.slice(1);
-  r.art = `/mafia/cards/${r.art || id}.jpg`;
+  r.art = r.art === null ? null : `/mafia/cards/${id}.jpg`;
   r.status = 'house_rule';
 }
 const GANGS = ['mafia', 'yakuza']; // factions that share a night kill

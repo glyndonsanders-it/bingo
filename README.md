@@ -14,8 +14,8 @@ A cinematic social-deduction game with a **blind Game Master**. The server deals
 **Three screens**
 - **Story display (TV):** a 16:9 noir scene with a rainy skyline, the chapter and phase title, narration, a server-timed countdown, a phase timeline, player portraits, and the deck composition. It covers the lobby with QR and code, introduction, night, dawn, discussion, nomination counts, voting progress ("5 of 8 votes in"), vote tallies (counts only, never who voted), a full-screen elimination reveal, pause, and the epilogue, where every role is revealed. Press F for full screen.
 - **Player phone:**
-  - **Role:** press and hold to reveal your role; the card hides when you let go. It shows faction, ability and, for Mafia, teammates.
-  - **Night:** a night action with a confirm step, a lock state, and teammates' picks for the Mafia.
+  - **Role:** press and hold to reveal your role; the card hides when you let go. It shows the role's card art, side, ability and, for gang members, teammates and their roles.
+  - **Night:** each role's own night power (with optional skips and uses left), the gang's kill with teammates' picks, a confirm step and a lock state.
   - **Day:** nominating and voting, both final.
   - **Tabs:** private history (Detective results), the public log, and connection status. Your seat survives refreshes and reconnects.
   - Works at 320 px wide.
@@ -26,13 +26,17 @@ A cinematic social-deduction game with a **blind Game Master**. The server deals
 
 **Hosting modes:** Game Master only; Game Master who also plays (they join on their own phone, and the dashboard stays blind); Organizer (sets up, then **hands off control**: a new GM link is issued and the old one stops working; the organizer never gets a seat or a role).
 
-**Rules (ruleset `classic-basic@1`).** Playable roles: Mafioso, Detective, Nurse and Bystander, using general social-deduction conventions.
-- No kill on the first night. The Mafia must agree unanimously, otherwise nobody dies.
-- Votes are secret, final, and decided by plurality.
+**Rules (ruleset `house-full@2`).** All 22 roles are playable as owner-approved house rules, each with its own card art. Sides follow the art: green Town, red gang, gold independents and the rival Yakuza. The full list, night order and win conditions are in [RULES_GAPS.md](RULES_GAPS.md).
+- Rounds repeat (night → dawn → discussion → nomination → vote) until a side wins.
+- No kill on the first night. A living Godfather decides the family's kill; otherwise the family must agree.
+- Votes are secret, final, and decided by plurality (the Judge counts twice).
 - Ties: nobody is eliminated, or one revote (house rule).
-- Reveal mode on elimination: full role, faction only, or nothing.
-- Presets: Beginner, Standard, Advanced and Custom. They are validated, with warnings shown and impossible decks blocked, never "fixed" silently.
-- The other 18 roles named in the brief are in the catalog but **can't be dealt until their rules are confirmed**. See [RULES_GAPS.md](RULES_GAPS.md) for every open rules question.
+- Reveal mode on elimination: full role, side only, or nothing.
+- **Gang name:** pick Mafia, The Family, The Syndicate, Cosa Nostra, The Outfit, The Cartel, The Mob, or type your own. It is used on cards, in narration and in Detective results.
+- Presets: Beginner, Standard, Advanced, Mystery (random secret deck), Loner, Yakuza and Custom (a count for every role). Decks are validated: warnings are shown and impossible decks are blocked, never "fixed" silently.
+- **Role guide:** the phone's Roles tab lists every role in the game with its card and what it does (every possible role in Mystery mode), so players can review the cards any time without revealing their own.
+
+**Solo demo with practice bots.** Host a Mafia room, press **Add 5 practice bots** in the lobby (up to 15), join on your own phone, and open the big screen. Bots ready up, act at night, nominate and vote by themselves, so one person can run a whole game.
 
 **Security model**
 - The engine (`games/mafia/engine.js`) keeps public state (`G.pub`) and secrets (`G.sec`: roles, night actions, who voted for whom, private results) apart.
@@ -55,6 +59,10 @@ BASE=http://localhost:3000 node tests/mafia-security.js
 
 ```bash
 BASE=http://localhost:3000 node tests/mafia-e2e.js
+```
+
+```bash
+BASE=http://localhost:3000 node tests/mafia-demo.js
 ```
 
 ---

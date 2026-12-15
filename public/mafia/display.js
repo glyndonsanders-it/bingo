@@ -1,7 +1,7 @@
 // Public Story Display. Receives displayView only (sanitized on the server).
 (function () {
   const { $, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, announce, PHASE_LABEL, factionLabel, setGang, isCriminal } = Noir;
-  const artOf = (role) => (S && S.guide.find((r) => r.id === role) || {}).art || (role ? `/mafia/cards/${role}.jpg` : '');
+  const artOf = (role) => (S && S.guide.find((r) => r.id === role) || {}).art || (role && role !== 'mafioso' ? `/mafia/cards/${role}.jpg` : '');
   const CODE = code();
   const KEY = hashParam('d');
   const socket = io('/mafia');
@@ -89,13 +89,13 @@
         h = `<div class="ballot">${Object.entries(s.tally.counts).map(([id, k]) => `<div class="cand ${s.tally.result === id ? 'win' : ''}">${portrait(P(id).name)}<div class="nm">${esc(P(id).name)}</div><div class="ct num">${k}</div><div class="bar"><i style="width:${(k / max) * 100}%"></i></div></div>`).join('')}</div>${s.rules.allowAbstain ? `<p class="muted" style="font-size:1.6em;flex-basis:100%;margin:0">${s.tally.abstain} abstained</p>` : ''}`;
       }
     } else if (s.phase === 'GAME_OVER') {
-      h = `<div class="final">${s.players.map((p) => `<div class="row f-${p.revealed ? esc(p.revealed.faction) : ''}">${p.revealed && p.revealed.role ? `<img src="${esc(artOf(p.revealed.role))}" alt="">` : portrait(p.name)}<div>${esc(p.name)}<small>${p.revealed ? esc(p.revealed.roleName || factionLabel(p.revealed.faction)) : ''}${p.alive ? '' : ' · eliminated'}</small></div></div>`).join('')}</div>`;
+      h = `<div class="final">${s.players.map((p) => `<div class="row f-${p.revealed ? esc(p.revealed.faction) : ''}">${p.revealed && artOf(p.revealed.role) ? `<img src="${esc(artOf(p.revealed.role))}" alt="">` : portrait(p.name)}<div>${esc(p.name)}<small>${p.revealed ? esc(p.revealed.roleName || factionLabel(p.revealed.faction)) : ''}${p.alive ? '' : ' · eliminated'}</small></div></div>`).join('')}</div>`;
     }
     $('#panel').innerHTML = h;
   }
   // The roles in play, as a row of cards (counts only; never who holds them).
   function cast(s) {
-    return `<div class="cast">${s.guide.map((r) => `<figure class="f-${esc(r.faction)}"><img src="${esc(r.art)}" alt=""><figcaption>${r.count > 1 ? `${r.count}× ` : ''}${esc(r.name)}</figcaption></figure>`).join('')}</div>`;
+    return `<div class="cast">${s.guide.map((r) => `<figure class="f-${esc(r.faction)}">${r.art ? `<img src="${esc(r.art)}" alt="">` : '<span class="noimg">♠</span>'}<figcaption>${r.count > 1 ? `${r.count}× ` : ''}${esc(r.name)}</figcaption></figure>`).join('')}</div>`;
   }
 
   function people(s) {
@@ -126,7 +126,7 @@
     const box = $('#reveal');
     const r = v.revealed;
     const what = r ? (r.roleName ? `They were the ${r.roleName}` : r.faction === 'town' ? 'They were with the town' : r.faction === 'neutral' ? 'They played for themselves' : `They were ${factionLabel(r.faction)}`) : 'Their secret goes with them';
-    box.innerHTML = `<div class="reveal-card ${r && r.role ? 'has-art' : ''}"><span class="lbl">${esc(label)}</span>${portrait(v.name)}${r && r.role ? `<img class="rart" src="${esc(artOf(r.role))}" alt="${esc(r.roleName)} card">` : ''}<div class="who">${esc(v.name)}</div><div class="what">${esc(what)}</div></div>`;
+    box.innerHTML = `<div class="reveal-card ${r && artOf(r.role) ? 'has-art' : ''}"><span class="lbl">${esc(label)}</span>${portrait(v.name)}${r && artOf(r.role) ? `<img class="rart" src="${esc(artOf(r.role))}" alt="${esc(r.roleName)} card">` : ''}<div class="who">${esc(v.name)}</div><div class="what">${esc(what)}</div></div>`;
     box.hidden = false;
     clearTimeout(revealTimer);
     revealTimer = setTimeout(() => { box.hidden = true; }, 7000);

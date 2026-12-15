@@ -4,7 +4,7 @@
 const { io } = require('socket.io-client');
 const assert = require('node:assert/strict');
 const BASE = process.env.BASE || 'http://localhost:3000';
-const ROLE_WORDS = /"(mafioso|detective|nurse|bystander)"/;
+const ROLE_WORDS = new RegExp(`"(${Object.keys(require("../games/mafia/catalog").ROLES).join("|")})"`);
 
 const conn = () => new Promise((res) => { const s = io(BASE + '/mafia', { transports: ['websocket'], forceNew: true }); s.on('connect', () => res(s)); });
 const emit = (s, ev, data = {}) => new Promise((res) => s.emit(ev, data, res));
@@ -76,7 +76,7 @@ const ok = (name) => { passed++; console.log('  ✓ ' + name); };
   // Host + display never received role assignments
   const noSecrets = (arr, who) => arr.forEach((j) => {
     const o = JSON.parse(j);
-    delete o.deck; delete o.catalog; delete o.presets; delete o.config; delete o.deckPreview;
+    delete o.deck; delete o.guide; delete o.gangNames; delete o.catalog; delete o.presets; delete o.config; delete o.deckPreview;
     if (o.log) o.log = o.log.filter((l) => !l.text.startsWith('Roles are dealt'));
     const s = JSON.stringify(o);
     assert.ok(!ROLE_WORDS.test(s), `${who} payload leaked a role: ${s.slice(0, 300)}`);
@@ -102,7 +102,7 @@ const ok = (name) => { passed++; console.log('  ✓ ' + name); };
   assert.ok(dup.ok && true);
   ok('a duplicate identical action is handled idempotently');
   // first night: mafia cannot kill
-  assert.equal((await emit(mafia[0].s, 'player:night', { target: det.id })).ok, false);
+  assert.equal((await emit(mafia[0].s, 'player:night', { target: det.id, part: 'kill' })).ok, false);
   ok('first night: the Mafia cannot target anyone');
   // Bystanders cannot use other roles' powers (target validation)
   const by = players.find((p) => roleOf[p.id] === 'bystander');
@@ -117,9 +117,9 @@ const ok = (name) => { passed++; console.log('  ✓ ' + name); };
   // Night → dawn: detective's result private
   await adv();
   await sleep(150);
-  assert.ok(det.last.me.history.some((h) => /is MAFIA/.test(h.text)));
-  for (const p of players.filter((x) => x !== det)) assert.ok(!p.states.some((j) => j.includes('is MAFIA')), 'leak to ' + p.name);
-  assert.ok(!hostSeen.some((j) => j.includes('is MAFIA')) && !dispSeen.some((j) => j.includes('is MAFIA')));
+  assert.ok(det.last.me.history.some((h) => /is with Mafia/.test(h.text)));
+  for (const p of players.filter((x) => x !== det)) assert.ok(!p.states.some((j) => j.includes('is with Mafia')), 'leak to ' + p.name);
+  assert.ok(!hostSeen.some((j) => j.includes('is with Mafia')) && !dispSeen.some((j) => j.includes('is with Mafia')));
   ok('investigation result reaches only the Detective');
 
   // Dawn → discussion → nomination

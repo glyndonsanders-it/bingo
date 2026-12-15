@@ -1,61 +1,60 @@
-# Mafia rules gaps
+# Mafia rules: house rules and open questions
 
-The official rulebook for the physical game hasn't been supplied, and the box photo can't verify any rules. This file lists every rule the app needs that is missing or ambiguous. Each entry says what the app does for now (clearly labelled in the UI) and what it needs from the project owner.
+The official rulebook for the physical game hasn't been supplied. The project owner approved **playable house versions of every role** (ruleset `house-full@2` in `games/mafia/catalog.js`). They are our own mechanics, not the physical game's verified rules. Rulesets are versioned: when the real rules arrive, they become a new version, so finished games are never reinterpreted.
 
-Rulesets are versioned (`classic-basic@1` in `games/mafia/catalog.js`). Once a rule is confirmed, it becomes a new ruleset version, so finished games are never reinterpreted.
+Sides follow the owner's card artwork: **green = Town**, **red = the gang** (its name is set per game: Mafia, The Family, The Outfit… or a custom name), **gold = independents and the rival Yakuza**.
 
-## Roles that can't be dealt yet (status `needs_rulebook_verification`)
+## Roles (house rules)
 
-These roles are in the catalog with no ability. Hosts see them under "Other roles (rules pending)":
+| Side | Role | What it does |
+|---|---|---|
+| Town | Bystander | No power. At night notes a private suspect so every phone looks busy. |
+| Town | Detective | Each night: learns whether someone is in a gang. The Godfather and the Impostor look innocent. |
+| Town | Sheriff | Once per game, from night 2: shoots someone (optional). |
+| Town | Jailer | Each night: jails someone. Their power fails and they can't be attacked. |
+| Town | Priest | Each night: learns the true role of one eliminated player. |
+| Town | Judge | Their vote counts twice. |
+| Town | Nurse | Each night: protects someone from attacks. Self-protection and repeat protection are toggles. |
+| Town | Bodyguard | Each night: guards someone and dies in their place if they are attacked. |
+| Town | Journalist | Once per game: publishes someone's true role to everyone at dawn (optional). |
+| Town | Lawyer | Each night: takes a client. If the town votes the client out the next day, the verdict is overturned. |
+| Gang | Mafioso | Kills with the family. Has no card art yet; a drawn noir card is shown. |
+| Gang | Godfather | Leads: his pick is the family's kill. Looks innocent to the Detective. |
+| Gang | Thug | Kills with the family and survives the first attack. |
+| Gang | Vixen | Kills with the family; each night seduces someone so their power fails. |
+| Gang | Snitch | Kills with the family; each night learns someone's exact role. |
+| Yakuza | Yakuza | A rival gang with its own nightly kill. Wins by ruling the city alone. |
+| Independent | Psycho | Kills each night from night 2. Wins as one of the last two alive. |
+| Independent | Loner | Wins alone if the town votes them out. |
+| Independent | Thief | Each night: robs someone, so their power fails. Wins by surviving to the end. |
+| Independent | Hypnotist | Each night: someone can't vote the next day (announced). Wins by surviving. |
+| Independent | Femme Fatale | Each night: marks someone. If she is eliminated, her mark goes with her. Wins by surviving. |
+| Independent | Impostor | Looks innocent and is revealed as a Bystander if eliminated. Wins by surviving. |
 
-Jailer, Priest, Judge, Sheriff, Bodyguard, Vixen, Hypnotist, Journalist, Thug, Thief, Godfather, Lawyer, Snitch, Loner, Yakuza, Femme Fatale, Psycho, Impostor.
+**Night order:** jail → blocks (Vixen, Thief; a jailed blocker does nothing) → protection (Nurse, Bodyguard, Lawyer's client) → information (Detective, Snitch, Priest, Journalist) → marks and hypnosis → attacks (gang kills, Psycho, Sheriff) → death effects (Femme Fatale).
 
-For each role, we need:
+**Gang kill:** no kill on night 1. A living Godfather decides; otherwise every living member must pick the same target, or nobody is attacked. Blocked members don't count.
 
-- faction and victory condition;
-- action window (which nights or days), and whether the action is optional;
-- target restrictions (self, same person twice, dead players);
-- how it interacts with blocks, protection, jail, redirection and deception;
-- resolution order relative to other roles;
-- what becomes public and what is private;
-- what happens when this role is eliminated;
-- edge cases.
+**Victory:**
+- Town wins when no gang member and no Psycho remain.
+- A gang wins when it is the only killer side left and equals or outnumbers everyone else.
+- The Psycho wins as one of the last two alive.
+- The Loner wins when voted out.
+- Surviving Thief, Hypnotist, Femme Fatale and Impostor share whichever win ends the game.
 
-Role-specific questions:
+Rounds repeat (night → dawn → discussion → nomination → vote) until one of these happens.
 
-- **Judge:** is there vote weighting, and how much?
-- **Godfather / Impostor:** does the Detective see them as innocent?
-- **Psycho / Loner:** are they independent killers, and how do they win?
-- **Vixen / Hypnotist / Jailer:** which ones block and which ones redirect?
-- **Snitch / Journalist:** what exactly do they learn?
+## Still to confirm against the official rulebook
 
-## Mechanics the app uses for now (general conventions, not verified)
+- Each role's real power, side and win condition. The card colours suggested the sides; the powers are ours.
+- Whether a gang kill needs a leader, a majority or unanimity.
+- Whether protection saves are announced.
+- Vote rules: plurality vs majority, secret vs public, ties (default: nobody out; house rule: one revote).
+- Official deck tables per player count (Beginner, Standard, Advanced, Mystery, Loner, Yakuza are our own).
+- Whether a player killed in the night still receives their night result. Here they do.
 
-| # | Topic | What the app does now | Needs confirming |
-|---|---|---|---|
-| 1 | Playable roles | Mafioso (team kill), Detective (learns Mafia / not Mafia), Nurse (protects one), Bystander (no power) | Whether the physical game's Detective, Nurse and Bystander work this way |
-| 2 | Generic Mafia member | Called "Mafioso" because the rules for "Thug" are unknown | Which card the basic Mafia member is |
-| 3 | First night | No Mafia kill (from BUILD_PLAN) | Do the Detective and Nurse act on night 1? Configurable; default yes |
-| 4 | Mafia decision | Every living Mafioso must pick the same target; teammates see each other's picks; disagreement means no kill | Unanimous, majority, or a designated leader? |
-| 5 | Mafia targets | Can't target fellow Mafia | Can the Mafia kill their own? |
-| 6 | Protection | A Nurse-protected target survives. The public is told only "No one was taken." | Is a save announced publicly? |
-| 7 | Nurse limits | May protect self; may repeat the same person (both are house-rule toggles) | Official limits |
-| 8 | Detective result | Delivered at dawn even if the Detective was killed that night | Does a killed Detective still get the result? |
-| 9 | Resolution order | Protect (10) → investigate (20) → kill (30) | Official priority list |
-| 10 | Nominations | Each living player nominates at most one person; a name needs N nominations (default 1) to reach the ballot; nominations can't be withdrawn | Seconding rules, nomination limits, defense speeches |
-| 11 | Voting | Secret, final, plurality among nominees; abstaining allowed (toggle) | Majority vs plurality; whether votes are public or secret |
-| 12 | Ties | Default: nobody is eliminated. House rule: one revote between the tied names | Official tie rule |
-| 13 | Reveal on elimination | Configurable: full role / faction only / nothing | Official reveal rule |
-| 14 | Victory | Town: no Mafia left. Mafia: Mafia ≥ everyone else. Checked after dawn and after each elimination | Neutral roles' conditions; whether parity ends the game immediately |
-| 15 | Bystanders at night | Note a private "suspect" so every phone looks equally busy (no effect on the game) | Keep as house rule? |
-| 16 | Player leaves mid-game | The host marks "Player left": treated as an elimination, reveal mode applies, written to the audit log | Official handling |
-| 17 | Post-game | All roles revealed to everyone at game over | Fine as is? |
-| 18 | Presets | Beginner, Standard and Advanced use only the four roles above. Mystery, Loner and Yakuza are disabled until their rules are known | Official deck tables per player count |
+## Not built yet
 
-## Not built yet (from MASTER_PROMPT / BUILD_PLAN)
-
-- Sound and background audio controls.
+- Sound and background audio.
 - Automated storyteller mode.
 - Spectator mode.
-- Character portraits per role. Every role currently uses the same original fedora silhouette.
-- Technology: the app is integrated into the existing Node, Express, Socket.IO and SQLite app on Railway instead of Next.js, Supabase and Vercel (see README). The security model is the same: server-authoritative state, per-audience payloads and server-only secrets.

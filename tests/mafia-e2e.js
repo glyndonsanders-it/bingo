@@ -36,7 +36,10 @@ const NAMES = ['Ana', 'Ben', 'Carla', 'Dev', 'Eli', 'Faye'];
   await shot(home, '02-setup');
   await home.fill('#title', 'Friday Noir');
   await home.selectOption('#preset', 'custom');
-  await home.fill('#cMaf', '1'); await home.fill('#cDet', '1'); await home.fill('#cNur', '1');
+  await home.fill('#customRoles input[data-role=mafioso]', '1'); await home.fill('#customRoles input[data-role=detective]', '1'); await home.fill('#customRoles input[data-role=nurse]', '1');
+  await home.selectOption('#gang', 'The Outfit');
+  await home.click('details.pending summary');
+  await shot(home, '02b-setup-roles');
   await home.fill('#tDisc', '3');
   await home.click('#createBtn');
   await home.waitForURL('**/room/*/host#k=*');
@@ -95,11 +98,17 @@ const NAMES = ['Ana', 'Ben', 'Carla', 'Dev', 'Eli', 'Faye'];
     await p.waitForSelector('#card:not([hidden])');
     roles[ph.name] = (await p.textContent('#card h3')).trim();
     if (ph === phones[0]) await p.screenshot({ path: path.join(OUT, '06-phone-role-revealed.png') });
+    if (ph === phones[0]) await p.screenshot({ path: path.join(OUT, '06-phone-role-card-full.png'), fullPage: true });
     await p.mouse.up();
     if (!(await p.isHidden('#card'))) throw new Error('card did not hide on release');
     await p.click('#gotit');
   }
   console.log('roles (test only):', roles);
+  await phones[1].p.click('#t-role');
+  await phones[1].p.waitForSelector('#guide .guide li');
+  await phones[1].p.evaluate(() => document.querySelector('#guideHead').scrollIntoView());
+  await phones[1].p.screenshot({ path: path.join(OUT, '06c-phone-role-guide.png') });
+  await phones[1].p.click('#t-action');
   const byRole = (r) => phones.filter((x) => roles[x.name] === r);
   await sleep(300);
   await shot(disp, '07-tv-intro');
@@ -114,7 +123,7 @@ const NAMES = ['Ana', 'Ben', 'Carla', 'Dev', 'Eli', 'Faye'];
     const p = ph.p;
     if (await p.$('#sleep')) { await p.click('#sleep'); return; }
     await p.click(`.tgt:has-text("${targetName}")`);
-    await p.click('#submit');
+    await p.click((await p.$('[data-submit]')) ? '[data-submit]' : '#submit');
     await p.click('#cYes');
     await sleep(150);
   }
@@ -129,7 +138,7 @@ const NAMES = ['Ana', 'Ben', 'Carla', 'Dev', 'Eli', 'Faye'];
   await act(maf);
   await det.p.click(`.tgt:has-text("${maf.name}")`);
   await det.p.screenshot({ path: path.join(OUT, '10-phone-detective-night.png') });
-  await det.p.click('#submit'); await det.p.click('#cYes'); await sleep(150);
+  await det.p.click('[data-submit]'); await det.p.click('#cYes'); await sleep(150);
   await act(nur, nur.name);
   for (const ph of phones.filter((x) => roles[x.name] === 'Bystander')) await act(ph, town.find((t) => t !== ph).name);
   await sleep(300);
@@ -140,11 +149,11 @@ const NAMES = ['Ana', 'Ben', 'Carla', 'Dev', 'Eli', 'Faye'];
   // ── Dawn: detective result private ──
   await gmNext();
   await det.p.click('#t-history');
-  await det.p.waitForSelector('#history li:has-text("is MAFIA")');
+  await det.p.waitForSelector('#history li:has-text("is with The Outfit")');
   await det.p.screenshot({ path: path.join(OUT, '12-phone-detective-history.png') });
   await det.p.click('#t-action');
   // GM page must not contain the result
-  if ((await home.content()).includes('is MAFIA')) throw new Error('GM page leaked the investigation');
+  if ((await home.content()).includes('is with The Outfit')) throw new Error('GM page leaked the investigation');
   await shot(disp, '13-tv-dawn');
 
   // ── Day: discussion → nomination → voting ──

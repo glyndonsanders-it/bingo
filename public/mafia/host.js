@@ -191,7 +191,7 @@
       case 'NIGHT': return meter(c.done, c.alive, 'Finished tonight');
       case 'NOMINATION': return meter(c.nominated, c.alive, 'Nominated');
       case 'VOTING': return meter(c.voted, c.alive, 'Voted');
-      case 'GAME_OVER': return s.outcome && s.outcome.winner ? `<span>${s.outcome.winner === 'town' ? 'Town' : 'Mafia'} wins</span>` : '<span>Ended by host</span>';
+      case 'GAME_OVER': return s.outcome && s.outcome.winner ? `<span>${esc({ town: 'Town', mafia: factionLabel('mafia'), yakuza: 'Yakuza', psycho: 'The Psycho', loner: 'The Loner' }[s.outcome.winner] || 'Someone')} ${['mafia', 'yakuza'].includes(s.outcome.winner) ? 'win' : 'wins'}</span>` : '<span>Ended by host</span>';
       default: return '';
     }
   }

@@ -260,7 +260,7 @@
         ${s.me.seenRole ? '' : '<button class="btn gold block" id="gotit" disabled>Got it</button>'}
       </div>
       <div class="rolecard f-${esc(r.faction)}" id="card" hidden aria-live="polite">
-        <img class="art" src="${esc(r.art)}" alt="${esc(r.name)} card artwork">
+        ${r.art ? `<img class="art" src="${esc(r.art)}" alt="${esc(r.name)} card artwork">` : `<div class="art noart" aria-hidden="true"><span class="suit">♠</span><span class="t">The ${esc(r.name)}</span></div>`}
         <div class="body">
           <h3>${esc(r.name)}</h3>
           <div class="fac">${esc(factionLabel(r.faction))} · ${esc(r.category)}</div>

@@ -85,3 +85,4 @@ body.idle .fsbtn{opacity:0}
 .final .row.f-neutral{border-color:rgba(200,155,69,.6)}
 .reveal-card .rart{width:13em;aspect-ratio:3/4;object-fit:cover;border-radius:.6em;border:.15em solid var(--gold);opacity:0;animation:appear 1.4s ease-out 1.6s forwards}
 .reveal-card.has-art .portrait{display:none}
+.cast .noimg{display:grid;place-items:center;aspect-ratio:3/4;border-radius:.5em;border:2px solid #c94a4a;font-size:3em;color:#f2a5a5;background:radial-gradient(circle at 50% 30%,#5a1820,#170a0b)}

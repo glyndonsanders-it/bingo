@@ -85,7 +85,7 @@
     const order = ['town', 'mafia', 'yakuza', 'neutral'];
     const groups = order.map((f) => [f, list.filter((r) => r.faction === f)]).filter(([, l]) => l.length);
     return `<div class="guide">${mystery ? '<p class="muted small">Mystery mode: these are all the roles that <em>might</em> be in play. Nobody knows which ones are.</p>' : ''}${groups.map(([f, l]) => `
-      <section class="g-${f}"><h4>${esc(factionLabel(f))}</h4><ul>${l.map((r) => `<li${r.id === mine ? ' class="mine"' : ''}>${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : ''}<div><b>${esc(r.name)}${r.count > 1 ? ` <span class="ct">×${r.count}</span>` : ''}${r.id === mine ? ' <span class="you">you</span>' : ''}</b><span>${esc(r.summary)}</span></div></li>`).join('')}</ul></section>`).join('')}</div>`;
+      <section class="g-${f}"><h4>${esc(factionLabel(f))}</h4><ul>${l.map((r) => `<li${r.id === mine ? ' class="mine"' : ''}>${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : `<span class="noimg" aria-hidden="true">${r.faction === 'mafia' ? '♠' : '✦'}</span>`}<div><b>${esc(r.name)}${r.count > 1 ? ` <span class="ct">×${r.count}</span>` : ''}${r.id === mine ? ' <span class="you">you</span>' : ''}</b><span>${esc(r.summary)}</span></div></li>`).join('')}</ul></section>`).join('')}</div>`;
   }
 
   window.Noir = { $, $$, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, isCriminal, guideHTML, initials };

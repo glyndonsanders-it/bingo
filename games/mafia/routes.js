@@ -167,7 +167,7 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
   function addBots(G, n) {
     if (G.pub.phase !== 'LOBBY') return { error: 'Bots can only join in the lobby.' };
     const have = G.pub.players.filter((p) => p.bot).length;
-    n = Math.max(1, Math.min(15 - have, Math.floor(Number(n)) || 5));
+    n = Math.min(15 - have, Math.max(1, Math.floor(Number(n)) || 5));
     if (n <= 0) return { error: 'That is the most practice bots a room can have (15).' };
     let added = 0;
     for (const name of BOT_NAMES) {
@@ -225,10 +225,15 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
   function botStep(code) {
     const G = load(code);
     if (!G || G.pub.paused) return;
+    let acted = false;
     for (const b of G.pub.players.filter((p) => p.bot)) {
       const r = botAct(G, b);
-      if (r && r.ok && !r.duplicate) { save(G); push(code); return; }
+      if (r && r.ok && !r.duplicate) {
+        acted = true;
+        if (G.pub.phase !== 'LOBBY' && G.pub.phase !== 'INTRO') break; // in the lobby/intro every bot acts at once
+      }
     }
+    if (acted) { save(G); push(code); }
   }
 
   nsp.on('connection', (socket) => {
