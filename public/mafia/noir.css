@@ -98,3 +98,17 @@ dialog .row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
   .scene .rain{display:none}
 }
+
+/* Role guide (phones, host, big screen). Side colours follow the card art: green town, red gang, gold independents. */
+.guide{display:grid;gap:16px}
+.guide h4{margin:0 0 8px;font:700 .78rem/1 var(--f-sans);letter-spacing:.2em;text-transform:uppercase;color:#9cc4a4}
+.guide .g-mafia h4{color:#f2a5a5}
+.guide .g-yakuza h4,.guide .g-neutral h4{color:var(--gold-light)}
+.guide ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.guide li{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line-soft);border-radius:12px;padding:8px;background:var(--surface)}
+.guide li img{width:54px;height:72px;object-fit:cover;border-radius:8px;flex:none;border:1px solid var(--line)}
+.guide li b{display:block;font-weight:700}
+.guide li div>span{display:block;color:var(--muted);font-size:.86rem;line-height:1.3}
+.guide .ct{color:var(--gold-light);font-weight:600}
+.guide li.mine{border-color:var(--gold)}
+.guide .you{color:var(--gold-light);text-transform:uppercase;letter-spacing:.12em;font-size:.72rem}

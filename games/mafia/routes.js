@@ -120,6 +120,17 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
     res.json({ code, hostKey, displayKey });
   });
 
+  // Public role catalog for the setup screen (no game data).
+  const C = require('./catalog');
+  app.get('/api/mafia/catalog', (req, res) => {
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({
+      roles: Object.values(C.ROLES).map((r) => ({ id: r.id, name: r.name, faction: r.faction, category: r.category, summary: r.summary, art: r.art })),
+      presets: Object.fromEntries(Object.entries(C.PRESETS).map(([k, v]) => [k, { label: v.label, blurb: v.blurb || '', min: v.min, max: v.max }])),
+      gangNames: C.GANG_NAMES,
+    });
+  });
+
   app.get('/api/mafia/rooms/:code', (req, res) => {
     const G = load(req.params.code);
     if (!G) return res.status(404).json({ error: 'No room with that code.' });
@@ -139,6 +150,7 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
       // fx carries public facts only (phase changes, public deaths with their public reveal, public tally)
       nsp.to(`h:${code}`).to(`d:${code}`).to(`r:${code}`).emit('fx', fx);
     }
+    scheduleBots(code);
     if (flushTimers.has(code)) return;
     flushTimers.set(code, setTimeout(() => {
       flushTimers.delete(code);
@@ -146,6 +158,77 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
       nsp.to(`d:${code}`).emit('state', E.displayView(G, connected));
       for (const p of G.pub.players) nsp.to(`p:${p.id}`).emit('state', E.playerView(G, p.id, connected));
     }, fx ? 0 : 60));
+  }
+
+  // ── Practice bots: server-side seats for solo demos. One bot acts every 1.2–2.7 s. ──
+  const BOT_NAMES = ['Bot Vince', 'Bot Lola', 'Bot Marco', 'Bot Rita', 'Bot Sal', 'Bot Gina', 'Bot Tony', 'Bot Iris', 'Bot Nico', 'Bot Vera', 'Bot Leo', 'Bot Mae', 'Bot Otto', 'Bot Pia', 'Bot Ray'];
+  const botTimers = new Map();
+  const rand = (a) => a[crypto.randomInt(a.length)];
+  function addBots(G, n) {
+    if (G.pub.phase !== 'LOBBY') return { error: 'Bots can only join in the lobby.' };
+    const have = G.pub.players.filter((p) => p.bot).length;
+    n = Math.max(1, Math.min(15 - have, Math.floor(Number(n)) || 5));
+    if (n <= 0) return { error: 'That is the most practice bots a room can have (15).' };
+    let added = 0;
+    for (const name of BOT_NAMES) {
+      if (added >= n) break;
+      if (G.pub.players.some((p) => p.name === name)) continue;
+      const r = E.addPlayer(G, { id: rid(8), name, bot: true });
+      if (r.error) return added ? { ok: true } : r;
+      added++;
+    }
+    return { ok: true };
+  }
+  function scheduleBots(code) {
+    const G = load(code);
+    if (!G || botTimers.has(code) || G.pub.paused || G.pub.phase === 'GAME_OVER' || !G.pub.players.some((p) => p.bot)) return;
+    botTimers.set(code, setTimeout(() => { botTimers.delete(code); botStep(code); }, 1200 + crypto.randomInt(1500)));
+  }
+  function botAct(G, b) {
+    const ph = G.pub.phase;
+    if (ph === 'LOBBY') return b.ready ? null : E.setReady(G, b.id, true);
+    if (ph === 'INTRO') return b.seenRole ? null : E.seenRole(G, b.id);
+    if (!b.alive) return null;
+    const me = E.playerView(G, b.id).me;
+    if (ph === 'NIGHT' && me.night) {
+      const { kill: k, ability: a } = me.night;
+      if (k && k.allowed && !k.decided && k.targets.length) {
+        // A leader picks at random; followers copy the leader, or the first mate who picked, so the family agrees.
+        const leadPick = k.leaderName ? (k.teamPicks.find((x) => x.name === k.leaderName) || {}).pick : null;
+        let want = null;
+        if (k.isLeader) want = k.pick ? null : rand(k.targets);
+        else if (k.leaderName) want = leadPick && leadPick !== k.pick ? leadPick : null;
+        else { const mate = (k.teamPicks.find((x) => x.pick) || {}).pick; want = mate ? (mate !== k.pick ? mate : null) : (k.pick ? null : rand(k.targets)); }
+        if (want && k.targets.includes(want)) return E.nightAction(G, b.id, want, 'kill');
+      }
+      if (a && !a.done) return E.nightAction(G, b.id, a.optional && crypto.randomInt(4) ? 'skip' : (a.targets.length ? rand(a.targets) : null));
+      if (me.night.sleep && !me.night.done) return E.nightAction(G, b.id, null);
+      return null;
+    }
+    if (ph === 'NOMINATION' && !me.nomination.mine) {
+      const others = G.pub.players.filter((p) => p.alive && p.id !== b.id);
+      const named = Object.keys(G.pub.nominations).filter((id) => others.some((o) => o.id === id));
+      const t = named.length && crypto.randomInt(3) ? rand(named) : rand(others).id; // bots pile on, so practice games reach a vote
+      const r = E.nominate(G, b.id, t);
+      if (r.ok) q.insertVote.run(G.pub.code, G.pub.round, 'nomination', b.id, t, now());
+      return r;
+    }
+    if (ph === 'VOTING' && !me.vote.mine && !me.silenced) {
+      const choices = G.pub.ballot.filter((id) => id !== b.id);
+      const t = choices.length ? rand(choices) : 'abstain';
+      const r = E.vote(G, b.id, t);
+      if (r.ok) q.insertVote.run(G.pub.code, G.pub.round, G.pub.inRevote ? 'revote' : 'vote', b.id, t, now());
+      return r;
+    }
+    return null;
+  }
+  function botStep(code) {
+    const G = load(code);
+    if (!G || G.pub.paused) return;
+    for (const b of G.pub.players.filter((p) => p.bot)) {
+      const r = botAct(G, b);
+      if (r && r.ok && !r.duplicate) { save(G); push(code); return; }
+    }
   }
 
   nsp.on('connection', (socket) => {
@@ -183,6 +266,7 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
     hostOp('host:extend', (G, a) => E.extend(G, a.sec));
     hostOp('host:narrate', (G, a) => E.narrate(G, a));
     hostOp('host:replay', (G) => E.replay(G));
+    hostOp('host:addBots', (G, a) => addBots(G, a.n));
     hostOp('host:end', (G, a) => (a.confirm ? E.endGame(G) : { error: 'Confirm to end the game.' }));
     hostOp('host:left', (G, a) => (a.confirm ? E.playerLeft(G, a.playerId) : { error: 'Confirm first.' }));
     socket.on('host:kick', ({ playerId } = {}, cb) => {
@@ -254,7 +338,7 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
     });
     playerOp('player:ready', (G, id, a) => E.setReady(G, id, a.ready));
     playerOp('player:seen', (G, id) => E.seenRole(G, id));
-    playerOp('player:night', (G, id, a) => E.nightAction(G, id, a.target));
+    playerOp('player:night', (G, id, a) => E.nightAction(G, id, a.target === undefined ? null : a.target, a.part === 'kill' ? 'kill' : 'ability'));
     playerOp('player:nominate', (G, id, a) => {
       const r = E.nominate(G, id, a.target);
       if (r.ok && !r.duplicate) q.insertVote.run(G.pub.code, G.pub.round, 'nomination', id, a.target, now());

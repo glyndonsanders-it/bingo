@@ -1,7 +1,7 @@
 // Blind Game Master dashboard. Receives hostView only: public state plus counts. It never receives roles,
 // night targets, or who voted for whom, so there is nothing secret here to hide.
 (function () {
-  const { $, $$, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel } = Noir;
+  const { $, $$, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, guideHTML } = Noir;
   const CODE = location.pathname.startsWith('/room/') ? code() : '';
   let KEY = hashParam('k');
   let S = null, displayKey = '', evTab = 'log', lastPhase = '';
@@ -15,7 +15,8 @@
       mode: ($$('input[name=mode]').find((r) => r.checked) || {}).value,
       config: {
         city: $('#city').value, preset: $('#preset').value,
-        custom: { mafioso: +$('#cMaf').value, detective: +$('#cDet').value, nurse: +$('#cNur').value },
+        custom: Object.fromEntries($$('#customRoles input').map((i) => [i.dataset.role, +i.value || 0])),
+        gangName: $('#gang').value === '__custom' ? ($('#gangCustom').value.trim() || 'Mafia') : $('#gang').value,
         revealMode: $('#reveal').value, tieRule: $('#tie').value, nominationThreshold: +$('#thr').value, tallyDisplay: $('#tally').value,
         allowAbstain: $('#abst').checked, detectiveFirstNight: $('#detN1').checked, nurseSelf: $('#nSelf').checked, nurseRepeat: $('#nRep').checked,
         discussionSec: Math.round(+$('#tDisc').value * 60), nominationSec: +$('#tNom').value, votingSec: +$('#tVote').value, nightSec: +$('#tNight').value,
@@ -26,27 +27,38 @@
     const c = s.config;
     $('#title').value = s.title; $('#city').value = c.city; $('#preset').value = c.preset;
     $$('input[name=mode]').forEach((r) => { r.checked = r.value === s.mode; });
-    $('#cMaf').value = c.custom.mafioso; $('#cDet').value = c.custom.detective; $('#cNur').value = c.custom.nurse;
+    $$('#customRoles input').forEach((i) => { i.value = c.custom[i.dataset.role] || 0; });
+    if (GANG_NAMES.includes(c.gangName)) { $('#gang').value = c.gangName; $('#gangCustom').hidden = true; } else { $('#gang').value = '__custom'; $('#gangCustom').hidden = false; $('#gangCustom').value = c.gangName; }
     $('#reveal').value = c.revealMode; $('#tie').value = c.tieRule; $('#thr').value = c.nominationThreshold; $('#tally').value = c.tallyDisplay;
     $('#abst').checked = c.allowAbstain; $('#detN1').checked = c.detectiveFirstNight; $('#nSelf').checked = c.nurseSelf; $('#nRep').checked = c.nurseRepeat;
     $('#tDisc').value = c.discussionSec / 60; $('#tNom').value = c.nominationSec; $('#tVote').value = c.votingSec; $('#tNight').value = c.nightSec;
     presetUI();
   }
-  // Preset list comes from the server catalog when available; a static copy is used before a room exists.
-  const PRESETS = { beginner: { label: 'Beginner', blurb: 'One Mafioso, a Detective and a Nurse.', min: 5, max: 8 }, standard: { label: 'Standard', blurb: 'About one Mafioso per four players.', min: 7, max: 16 }, advanced: { label: 'Advanced', blurb: 'Bigger family, two Detectives, two Nurses.', min: 12, max: 40 }, mystery: { label: 'Mystery', disabled: 'Needs the official rulebook.' }, loner: { label: 'Loner', disabled: 'Needs the Loner role rules.' }, yakuza: { label: 'Yakuza', disabled: 'Needs the Yakuza role rules.' }, custom: { label: 'Custom', blurb: 'Choose exact numbers. Bystanders fill the rest.' } };
-  function presetOptions(p) {
-    $('#preset').innerHTML = Object.entries(p).map(([k, v]) => `<option value="${k}" ${v.disabled ? 'disabled' : ''}>${esc(v.label)}${v.min ? ` (${v.min}–${v.max} players)` : ''}${v.disabled ? ' — rules pending' : ''}</option>`).join('');
-    $('#preset').value = 'standard';
-  }
+  // Presets, roles and gang names come from the server catalog (/api/mafia/catalog).
+  let PRESETS = {}, ROLES = [], GANG_NAMES = ['Mafia'];
   function presetUI() {
     const v = PRESETS[$('#preset').value] || {};
     $('#presetBlurb').textContent = v.blurb || '';
     $('#customBox').hidden = $('#preset').value !== 'custom';
   }
-  presetOptions(PRESETS);
+  function gangUI() {
+    $('#gangCustom').hidden = $('#gang').value !== '__custom';
+    setGang($('#gang').value === '__custom' ? ($('#gangCustom').value.trim() || 'Mafia') : $('#gang').value);
+    $('#roleGuide').innerHTML = guideHTML(ROLES);
+    $$('#customRoles h4').forEach((x) => { x.textContent = factionLabel(x.dataset.f); });
+  }
+  const catalogReady = fetch('/api/mafia/catalog').then((r) => r.json()).then((c) => {
+    PRESETS = c.presets; ROLES = c.roles; GANG_NAMES = c.gangNames;
+    $('#preset').innerHTML = Object.entries(PRESETS).map(([k, v]) => `<option value="${k}">${esc(v.label)}${v.min ? ` (${v.min}–${v.max} players)` : ''}</option>`).join('');
+    $('#preset').value = 'standard';
+    $('#gang').innerHTML = GANG_NAMES.map((g) => `<option>${esc(g)}</option>`).join('') + '<option value="__custom">Your own name…</option>';
+    const groups = ['town', 'mafia', 'yakuza', 'neutral'];
+    $('#customRoles').innerHTML = groups.map((f) => `<h4 data-f="${f}">${esc(factionLabel(f))}</h4><div class="counts">${ROLES.filter((r) => r.faction === f && r.id !== 'bystander').map((r) => `<label>${esc(r.name)} <input type="number" min="0" max="20" value="${{ mafioso: 2, detective: 1, nurse: 1 }[r.id] || 0}" data-role="${r.id}"></label>`).join('')}</div>`).join('');
+    presetUI(); gangUI();
+  }).catch(() => { $('#serr').textContent = 'Could not load the role list. Reload the page.'; });
   $('#preset').addEventListener('change', presetUI);
-  presetUI();
-  $('#pendingList').textContent = 'Jailer, Priest, Judge, Sheriff, Bodyguard, Vixen, Hypnotist, Journalist, Thug, Thief, Godfather, Lawyer, Snitch, Loner, Yakuza, Femme Fatale, Psycho and Impostor are in the catalog but can’t be dealt until their rules are confirmed from the official rulebook.';
+  $('#gang').addEventListener('change', gangUI);
+  $('#gangCustom').addEventListener('input', gangUI);
   $('#code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
 
   $('#sf').addEventListener('submit', async (e) => {
@@ -95,7 +107,7 @@
   function showDash() { $('#setup').hidden = true; $('#dash').hidden = false; }
   $('#settingsBtn').onclick = () => {
     if (S.phase !== 'LOBBY') return toast('Settings lock when the game starts.', true);
-    fillForm(S); $('#codeField').hidden = true; $('#createBtn').textContent = 'Save settings';
+    catalogReady.then(() => fillForm(S)); $('#codeField').hidden = true; $('#createBtn').textContent = 'Save settings';
     $('#setup').hidden = false; $('#dash').hidden = true; $('.intro h2').textContent = 'Game settings';
   };
 
@@ -113,7 +125,7 @@
   function render(s) {
     if (!s) return;
     S = s; syncClock(s.serverNow);
-    if (PRESETS && s.presets) Object.assign(PRESETS, s.presets);
+    setGang(s.rules.gangName);
     document.title = `${s.code} · ${s.title} – Mafia GM`;
     $('#roomTitle').textContent = `Game room: ${s.code}`;
     $('#live').className = 'pill ' + (s.phase === 'GAME_OVER' ? 'bad' : 'ok');
@@ -137,15 +149,19 @@
       if (s.phase === 'INTRO') st += p.seenRole ? ' · seen role' : ' · hasn’t looked yet';
       if (!p.alive) st = (p.out === 'left' ? 'left' : 'eliminated') + (p.revealed ? ` · ${p.revealed.roleName || factionLabel(p.revealed.faction)}` : '');
       if (s.phase === 'GAME_OVER' && p.revealed) st = `${p.revealed.roleName} · ${p.alive ? 'survived' : 'eliminated'}`;
+      if (p.bot) st = 'practice bot · ' + st.replace(/^(online|offline) · ?/, '');
       const btn = s.phase === 'LOBBY' ? `<button data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">Remove</button>` : (p.alive && s.phase !== 'GAME_OVER' ? `<button data-left="${esc(p.id)}" aria-label="Mark ${esc(p.name)} as left">Player left</button>` : '');
       return `<li class="${p.alive ? '' : 'dead'}"><span class="dot ${p.online ? 'on' : ''}" aria-hidden="true"></span>${portrait(p.name)}<span class="nm">${esc(p.name)}<small>${esc(st)}</small></span>${btn}</li>`;
     }).join('') || '<li class="muted">Nobody yet. Share the code.</li>';
     // Lobby box
     if (s.phase === 'LOBBY') {
       const d = s.deckPreview;
-      const deck = d ? Object.entries(d.counts).filter(([, k]) => k).map(([id, k]) => `${k} ${id === 'mafioso' ? 'Mafioso' + (k > 1 ? 'i' : '') : id[0].toUpperCase() + id.slice(1) + (k > 1 ? 's' : '')}`).join(' · ') : '';
+      const nm = (id) => (s.guide.find((r) => r.id === id) || { name: id }).name;
+      const deck = d && d.hidden ? 'secret (Mystery)' : d ? Object.entries(d.counts).filter(([, k]) => k).map(([id, k]) => `${k} ${k > 1 ? (id === 'mafioso' ? 'Mafiosi' : nm(id) + 's') : nm(id)}`).join(' · ') : '';
+      const bots = s.players.filter((p) => p.bot).length;
       const hint = s.mode === 'host_player' ? '<p class="small">Playing too? Join on <b>your phone</b> with this code. Your role stays on your phone; this dashboard never shows it.</p>' : s.mode === 'organizer_only' ? '<p class="small">When the room is set up, use <b>More controls → Hand off control</b> to give the Game Master link to someone else. Your link then stops working.</p>' : '';
-      $('#lobbyBox').innerHTML = `<div class="card lobby"><img src="/qr/${s.code}.svg" alt="QR code to join room ${esc(s.code)}"><div><p class="eyebrow">Players join at</p><div class="code num">${esc(s.code)}</div><p class="muted small">${esc(location.host)}/join/${esc(s.code)}</p><p class="deck">Deck for ${s.players.length}: <b>${esc(deck || '—')}</b></p>${hint}</div></div>`;
+      $('#lobbyBox').innerHTML = `<div class="card lobby"><img src="/qr/${s.code}.svg" alt="QR code to join room ${esc(s.code)}"><div><p class="eyebrow">Players join at</p><div class="code num">${esc(s.code)}</div><p class="muted small">${esc(location.host)}/join/${esc(s.code)}</p><p class="deck">Deck for ${s.players.length}: <b>${esc(deck || '—')}</b></p>${hint}<p class="botrow"><button class="btn ghost" id="addBots" ${bots >= 15 ? 'disabled' : ''}>Add 5 practice bots</button><small class="muted">Testing alone? Bots join, act and vote by themselves. ${bots ? `${bots} in the room.` : ''}</small></p></div></div>`;
+      $('#addBots').onclick = async (e) => { const r = await call(socket, 'host:addBots', { n: 5 }, e.currentTarget); if (!r.ok) toast(r.error, true); else toast('Practice bots joined.'); };
     } else $('#lobbyBox').innerHTML = '';
     // Warnings / blockers (counts and rule problems only)
     const w = $('#warns');

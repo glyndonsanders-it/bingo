@@ -67,3 +67,8 @@ legend{font-weight:600;font-size:.92rem;margin-bottom:6px}
 .feed li.death{border-color:var(--danger)}
 .feed time{color:var(--muted);font-size:.72rem;display:block}
 textarea{width:100%;resize:vertical}
+
+.botrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.rolecounts h4{margin:12px 0 6px;font:700 .75rem/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
+.rolecounts .counts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+#roleGuide{margin-top:10px}

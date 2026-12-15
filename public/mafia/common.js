@@ -74,7 +74,19 @@
     }).finally(() => { if (btn) { btn.removeAttribute('aria-busy'); btn.disabled = false; } });
   }
   const PHASE_LABEL = { LOBBY: 'Lobby', INTRO: 'Introduction', NIGHT: 'Night', DAWN: 'Dawn', DISCUSSION: 'Discussion', NOMINATION: 'Nomination', VOTING: 'Voting', ELIMINATION: 'Elimination', GAME_OVER: 'Game over' };
-  const factionLabel = (f) => (f === 'mafia' ? 'Mafia' : f === 'town' ? 'Town' : 'Unknown');
+  // The Mafia's display name is configurable per game; renders call setGang(state.rules.gangName).
+  let gang = 'Mafia';
+  const setGang = (g) => { if (g) gang = g; };
+  const factionLabel = (f) => (f === 'mafia' ? gang : f === 'yakuza' ? 'Yakuza' : f === 'town' ? 'Town' : f === 'neutral' ? 'Independents' : 'Unknown');
+  const isCriminal = (f) => f === 'mafia' || f === 'yakuza';
+  // Role guide: every role in this game (every role in the catalog in Mystery mode), grouped by side, with card art.
+  function guideHTML(list, { mystery, mine } = {}) {
+    if (!list || !list.length) return '';
+    const order = ['town', 'mafia', 'yakuza', 'neutral'];
+    const groups = order.map((f) => [f, list.filter((r) => r.faction === f)]).filter(([, l]) => l.length);
+    return `<div class="guide">${mystery ? '<p class="muted small">Mystery mode: these are all the roles that <em>might</em> be in play. Nobody knows which ones are.</p>' : ''}${groups.map(([f, l]) => `
+      <section class="g-${f}"><h4>${esc(factionLabel(f))}</h4><ul>${l.map((r) => `<li${r.id === mine ? ' class="mine"' : ''}>${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : ''}<div><b>${esc(r.name)}${r.count > 1 ? ` <span class="ct">×${r.count}</span>` : ''}${r.id === mine ? ' <span class="you">you</span>' : ''}</b><span>${esc(r.summary)}</span></div></li>`).join('')}</ul></section>`).join('')}</div>`;
+  }
 
-  window.Noir = { $, $$, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, initials };
+  window.Noir = { $, $$, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, isCriminal, guideHTML, initials };
 })();

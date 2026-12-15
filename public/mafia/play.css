@@ -52,3 +52,10 @@ body.play{min-height:100vh;padding-bottom:calc(72px + env(safe-area-inset-bottom
 .settings{margin-top:18px}
 .result{text-align:center;padding:26px 14px}
 .result h3{font:700 2.2rem/1.1 var(--f-serif);margin:6px 0}
+.sep{height:1px;background:var(--line);margin:18px 0}
+.rolecard img.art{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;background:#120d0b}
+.rolecard h3{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.rolecard.f-town{border-color:#5c9b78}
+.rolecard.f-mafia{border-color:#c94a4a}
+.rolecard.f-mafia .fac{color:#f2a5a5}
+.rolecard.f-town .fac{color:#9cc4a4}

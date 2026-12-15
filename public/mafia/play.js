@@ -1,11 +1,11 @@
 // Player mobile. Receives only this player's own view (playerView) from the server.
 (function () {
-  const { $, $$, esc, code, portrait, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel } = Noir;
+  const { $, $$, esc, code, portrait, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, isCriminal, guideHTML } = Noir;
   let CODE = code();
   const tokenKey = () => 'mf:' + CODE;
   const socket = io('/mafia');
   connBanner(socket);
-  let S = null, tab = 'action', lastPhase = '', lastHist = 0, picked = null;
+  let S = null, tab = 'action', lastPhase = '', lastHist = 0, picked = null, pickedPart = null;
 
   // ── Join / resume ──
   function showJoin(msg) {
@@ -81,7 +81,7 @@
   // ── Render ──
   function render(s) {
     if (!s) return;
-    S = s; syncClock(s.serverNow);
+    S = s; syncClock(s.serverNow); setGang(s.rules && s.rules.gangName);
     if (!s.me) return showJoin('Your seat is no longer in this game.');
     $('#joinView').hidden = true; $('#gameView').hidden = false; $('#tabs').hidden = false;
     $('#who').textContent = s.me.name + (s.me.alive ? '' : ' · eliminated');
@@ -89,7 +89,7 @@
       announce(`${PHASE_LABEL[s.phase]}: ${s.narration.title}`);
       if (s.phase === 'INTRO' && !s.me.seenRole) setTab('role');
       else if (lastPhase) setTab('action');
-      lastPhase = s.phase; picked = null;
+      lastPhase = s.phase; picked = null; pickedPart = null;
       if (navigator.vibrate && ['NIGHT', 'VOTING', 'NOMINATION'].includes(s.phase) && s.me.alive) navigator.vibrate(120);
     }
     $('#chap').textContent = s.phase === 'NIGHT' ? `Night ${s.round}` : s.round ? `Day ${s.round}` : s.title;
@@ -105,8 +105,8 @@
 
   const state = (cls, icon, title, text) => `<div class="state ${cls}" role="status"><span class="ic" aria-hidden="true">${icon}</span><div><b>${esc(title)}</b>${text ? `<span class="muted">${esc(text)}</span>` : ''}</div></div>`;
   const P = (id) => S.players.find((p) => p.id === id) || { name: '?' };
-  function targetGrid(ids, { selected, locked, note } = {}) {
-    return `<div class="targets" role="group">${ids.map((id) => `<button class="tgt" data-id="${esc(id)}" aria-pressed="${selected === id}" ${locked ? 'disabled' : ''}>${portrait(P(id).name)}<span class="n">${esc(P(id).name)}${note && note[id] ? `<small>${esc(note[id])}</small>` : ''}</span></button>`).join('')}</div>`;
+  function targetGrid(ids, { selected, locked, note, part } = {}) {
+    return `<div class="targets" role="group">${ids.map((id) => `<button class="tgt" data-id="${esc(id)}" ${part ? `data-part="${part}"` : ''} aria-pressed="${selected === id}" ${locked ? 'disabled' : ''}>${portrait(P(id).name)}<span class="n">${esc(P(id).name)}${note && note[id] ? `<small>${esc(note[id])}</small>` : ''}</span></button>`).join('')}</div>`;
   }
 
   function renderAction(s) {
@@ -153,7 +153,7 @@
       case 'GAME_OVER': {
         const o = s.outcome || {};
         const myF = me.role && me.role.faction;
-        const won = o.winner && myF === o.winner;
+        const won = o.winner && (myF === o.winner || (me.role && me.role.id === o.winner) || (o.survivors || []).includes(me.id));
         h += `<div class="card result"><p class="eyebrow">${o.winner ? (won ? 'Victory' : 'Defeat') : 'Case closed'}</p><h3>${esc(s.narration.title)}</h3><p class="muted">${me.role ? `You were the ${esc(me.role.name)} (${factionLabel(myF)}).` : ''}</p></div>`;
         break;
       }
@@ -166,44 +166,68 @@
   function nightHTML(s) {
     const n = s.me.night;
     if (!n) return state('wait', '☾', 'Night', 'Keep your eyes closed.');
-    const pick = n.pick || picked;
-    if (n.kind === 'team_kill') {
-      const team = (n.teamPicks || []).map((t) => `${esc(t.name)}: ${t.pick ? esc(P(t.pick).name) : '…'}`).join(' · ');
-      if (!n.killAllowed) {
-        return state(n.done ? 'ok' : 'wait', '☾', 'The family meets', 'No kill on the first night. Silently find your teammates in the room.') +
-          (s.me.team && s.me.team.length ? `<div class="team">Your family: ${s.me.team.map((t) => esc(t.name)).join(', ')}</div>` : '<div class="team">You work alone.</div>') +
-          (n.done ? '' : '<button class="btn gold big block" id="sleep">Ready for morning</button>');
+    let h = '';
+    const k = n.kill, a = n.ability;
+    const fam = s.me.role && s.me.role.faction === 'yakuza' ? 'clan' : 'family';
+    if (k) {
+      const team = k.teamPicks.map((t) => `${esc(t.name)}: ${t.pick ? esc(P(t.pick).name) : '…'}`).join(' · ');
+      if (!k.allowed) {
+        h += state('ok', '☾', `The ${fam} meets`, 'No kill on the first night. Silently find your teammates in the room.') +
+          (s.me.team && s.me.team.length ? `<div class="team">Your ${fam}: ${s.me.team.map((t) => `${esc(t.name)} (${esc(t.role)})`).join(', ')}</div>` : '<div class="team">You work alone.</div>');
+      } else if (k.decided) {
+        h += state('ok', '🔒', `Target: ${P(k.decided).name}`, k.leaderName ? `${k.leaderName} has decided.` : `Your ${fam} agreed. The choice is locked.`);
+      } else {
+        const rule = k.isLeader ? 'You lead: your pick is final for everyone.' : k.leaderName ? `${k.leaderName} leads and makes the final call. Suggest a target.` : 'Every living member must pick the same person. If you disagree, nobody is attacked.';
+        h += state('wait', '☾', 'Choose your target', rule);
+        if (team) h += `<div class="team">${fam === 'clan' ? 'Clan' : 'Family'} picks: ${team}</div>`;
+        h += targetGrid(k.targets, { selected: pickedPart === 'kill' ? picked : k.pick, part: 'kill' });
+        h += `<button class="btn red big block" data-submit="kill" ${pickedPart === 'kill' && picked !== k.pick ? '' : 'disabled'}>${k.pick && pickedPart !== 'kill' ? `Waiting for your ${fam}…` : 'Mark ' + (pickedPart === 'kill' ? esc(P(picked).name) : 'a target')}</button>`;
       }
-      let h = n.agreed ? state('ok', '🔒', `Agreed: ${P(n.agreed).name}`, 'Your family agreed. The choice is locked.') :
-        state('wait', '☾', 'Choose your target', 'Every living Mafioso must pick the same person. If you disagree, nobody is attacked.');
-      if (team) h += `<div class="team">Family picks: ${team}</div>`;
-      h += targetGrid(n.targets, { selected: n.agreed || pick, locked: !!n.agreed });
-      if (!n.agreed) h += `<button class="btn red big block" id="submit" ${picked && picked !== n.pick ? '' : 'disabled'}>${n.pick && !picked ? 'Waiting for your family…' : 'Mark ' + (picked ? esc(P(picked).name) : 'a target')}</button>`;
-      return h;
     }
-    if (!n.targets.length) {
-      return state(n.done ? 'ok' : 'wait', '☾', 'Nothing to do tonight', 'Rest. Your ability starts next night.') + (n.done ? '' : '<button class="btn gold big block" id="sleep">Sleep</button>');
+    if (a && (a.targets.length || a.done)) {
+      if (k && k.allowed) h += '<div class="sep"></div>';
+      if (a.done) h += state('ok', '🔒', a.pick === 'skip' ? 'You held back tonight' : a.pick ? `${a.verb}: ${P(a.pick).name}` : 'Resting', 'Locked for tonight. Keep your eyes closed.');
+      else {
+        h += state('wait', '☾', a.title, a.help + (a.usesLeft != null ? ` (${a.usesLeft} use${a.usesLeft === 1 ? '' : 's'} left)` : ''));
+        h += targetGrid(a.targets, { selected: pickedPart === 'ability' ? picked : null, part: 'ability' });
+        h += `<button class="btn gold big block" data-submit="ability" ${pickedPart === 'ability' ? '' : 'disabled'}>${esc(a.verb)}${pickedPart === 'ability' ? ' ' + esc(P(picked).name) : ''}</button>`;
+        if (a.optional) h += '<button class="btn ghost block" id="skip" style="margin-top:10px">Not tonight</button>';
+      }
+    } else if (a && !(k && k.allowed)) {
+      h += n.done ? state('ok', '☾', 'Resting', 'Keep your eyes closed.') : state('wait', '☾', 'Nothing to do tonight', a.kind === 'autopsy' ? 'Nobody has been eliminated yet.' : 'Rest. Your power is not available tonight.');
+      if (!n.done) h += '<button class="btn gold big block" id="sleep">Sleep</button>';
     }
-    const verb = { investigate: ['Investigate someone', 'Investigate', 'The result appears in History at dawn.'], protect: ['Protect someone', 'Protect', 'If the Mafia target them tonight, they survive.'], none: ['Note a suspect', 'Note', 'Just for you. It changes nothing, but keeps every phone looking busy.'] }[n.kind];
-    if (n.done) return state('ok', '🔒', `${verb[1]}: ${P(n.pick).name}`, 'Locked for tonight. Keep your eyes closed.');
-    return state('wait', '☾', verb[0], verb[2]) + targetGrid(n.targets, { selected: picked }) + `<button class="btn gold big block" id="submit" ${picked ? '' : 'disabled'}>${verb[1]}${picked ? ' ' + esc(P(picked).name) : ''}</button>`;
+    if (n.sleep && !n.done && !(a)) h += '<button class="btn gold big block" id="sleep">Ready for morning</button>';
+    if (n.done && !(k && k.allowed && !k.decided)) h += '<p class="muted small" style="text-align:center">You are done for tonight.</p>';
+    return h;
   }
 
   function wireAction(s) {
     const box = $('#action');
-    box.querySelectorAll('.tgt:not(:disabled)').forEach((b) => b.addEventListener('click', () => { picked = b.dataset.id; renderAction(S); }));
+    box.querySelectorAll('.tgt:not(:disabled)').forEach((b) => b.addEventListener('click', () => { picked = b.dataset.id; pickedPart = b.dataset.part || null; renderAction(S); }));
     const go = box.querySelector('[data-go]');
     if (go) go.onclick = () => setTab(go.dataset.go);
     const rb = $('#readyBtn');
     if (rb) rb.onclick = async () => { const r = await call(socket, 'player:ready', { ready: !s.me.ready }, rb); if (!r.ok) toast(r.error, true); };
     const sleep = $('#sleep');
     if (sleep) sleep.onclick = async () => { const r = await call(socket, 'player:night', { target: null }, sleep); if (!r.ok) toast(r.error, true); };
+    const skip = $('#skip');
+    if (skip) skip.onclick = async () => { const r = await call(socket, 'player:night', { target: 'skip' }, skip); if (!r.ok) toast(r.error, true); else picked = pickedPart = null; };
+    box.querySelectorAll('[data-submit]').forEach((btn) => { btn.onclick = async () => {
+      if (!picked || pickedPart !== btn.dataset.submit) return;
+      const name = P(picked).name;
+      const kill = pickedPart === 'kill';
+      const k = s.me.night.kill;
+      const ok = await confirmBox(kill ? `Mark ${name}?` : `${s.me.night.ability.verb} ${name}?`, kill ? (k.isLeader ? 'Your pick is the kill.' : 'Your teammates see your pick. You can change it until it locks.') : 'You can’t change this tonight.');
+      if (!ok) return;
+      const r = await call(socket, 'player:night', { target: picked, part: pickedPart }, btn);
+      if (!r.ok) toast(r.error, true); else { toast('Submitted.'); picked = pickedPart = null; renderAction(S); }
+    }; });
     const sub = $('#submit');
     if (sub) sub.onclick = async () => {
       if (!picked) return;
       const name = P(picked).name;
       let ev, title, text;
-      if (s.phase === 'NIGHT') { ev = 'player:night'; title = s.me.night.kind === 'team_kill' ? `Mark ${name}?` : `Choose ${name}?`; text = s.me.night.kind === 'team_kill' ? 'Your family sees your pick. It locks once you all agree.' : 'You can’t change this tonight.'; }
       if (s.phase === 'NOMINATION') { ev = 'player:nominate'; title = `Nominate ${name}?`; text = 'Your nomination can’t be withdrawn.'; }
       if (s.phase === 'VOTING') { ev = 'player:vote'; title = `Vote for ${name}?`; text = 'Votes are final and can’t be changed.'; }
       if (!(await confirmBox(title, text))) return;
@@ -222,11 +246,12 @@
   function renderRole(s) {
     const box = $('#role');
     const r = s.me.role;
-    if (!r) { box.innerHTML = '<div class="cover"><p class="serif" style="font-size:1.6rem">Roles are dealt when the game starts.</p></div>'; return; }
+    if (!r) { box.innerHTML = '<div class="cover"><p class="serif" style="font-size:1.6rem">Roles are dealt when the game starts.</p></div>'; renderGuide(s); return; }
+    renderGuide(s);
     if (box.dataset.for === r.id + s.me.seenRole + (s.me.team || []).map((t) => t.alive).join()) return;
     box.dataset.for = r.id + s.me.seenRole + (s.me.team || []).map((t) => t.alive).join();
-    const icon = { mafia: '♠', town: '⚖' }[r.faction] || '?';
-    const team = s.me.team ? (s.me.team.length ? `<div class="team" style="margin-top:12px">Your family: ${s.me.team.map((t) => esc(t.name) + (t.alive ? '' : ' (out)')).join(', ')}</div>` : '<div class="team" style="margin-top:12px">You are the only Mafioso.</div>') : '';
+    const fam = r.faction === 'yakuza' ? 'clan' : 'family';
+    const team = s.me.team ? (s.me.team.length ? `<div class="team" style="margin-top:12px">Your ${fam}: ${s.me.team.map((t) => `${esc(t.name)} (${esc(t.role)})` + (t.alive ? '' : ' – out')).join(', ')}</div>` : `<div class="team" style="margin-top:12px">You are the only member of your ${fam}.</div>`) : '';
     box.innerHTML = `
       <div class="cover" id="cover">
         <p class="eyebrow">Private</p>
@@ -234,14 +259,13 @@
         <p class="muted small" id="holdHelp">Shield your screen. The card hides when you let go. Keyboard: hold Space.</p>
         ${s.me.seenRole ? '' : '<button class="btn gold block" id="gotit" disabled>Got it</button>'}
       </div>
-      <div class="rolecard ${r.faction === 'mafia' ? 'mafia' : ''}" id="card" hidden aria-live="polite">
-        <div class="art">${portrait(s.me.name)}<span class="badge">${icon}</span></div>
+      <div class="rolecard f-${esc(r.faction)}" id="card" hidden aria-live="polite">
+        <img class="art" src="${esc(r.art)}" alt="${esc(r.name)} card artwork">
         <div class="body">
           <h3>${esc(r.name)}</h3>
           <div class="fac">${esc(factionLabel(r.faction))} · ${esc(r.category)}</div>
           <div class="abil"><p class="eyebrow">Your ability</p><p style="margin:6px 0 0">${esc(r.summary)}</p></div>
           ${team}
-          ${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}
         </div>
       </div>`;
     const hold = $('#hold'), card = $('#card'), cover = $('#cover');
@@ -256,6 +280,16 @@
     hold.addEventListener('contextmenu', (e) => e.preventDefault());
     const g = $('#gotit');
     if (g) g.onclick = async () => { const res = await call(socket, 'player:seen', {}, g); if (!res.ok) toast(res.error, true); else setTab('action'); };
+  }
+
+  // Every role in this game, so players can review what each card does at any time.
+  function renderGuide(s) {
+    const key = JSON.stringify([s.guide.map((r) => r.id + r.count), s.mystery, s.rules.gangName, s.me.role && s.me.seenRole]);
+    const el = $('#guide');
+    if (el.dataset.k === key) return;
+    el.dataset.k = key;
+    el.innerHTML = guideHTML(s.guide, { mystery: s.mystery });
+    $('#guideHead').textContent = s.mystery ? 'Possible roles' : s.deck ? 'Roles in this game' : 'Roles you might get';
   }
 
   function tick() {

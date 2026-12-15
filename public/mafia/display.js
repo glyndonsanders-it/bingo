@@ -1,6 +1,7 @@
 // Public Story Display. Receives displayView only (sanitized on the server).
 (function () {
-  const { $, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, announce, PHASE_LABEL, factionLabel } = Noir;
+  const { $, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, announce, PHASE_LABEL, factionLabel, setGang, isCriminal } = Noir;
+  const artOf = (role) => (S && S.guide.find((r) => r.id === role) || {}).art || (role ? `/mafia/cards/${role}.jpg` : '');
   const CODE = code();
   const KEY = hashParam('d');
   const socket = io('/mafia');
@@ -49,6 +50,7 @@
       lastN = s.narration.n;
       for (const el of [$('#title'), $('#narr')]) { el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
     }
+    setGang(s.rules.gangName);
     $('#title').textContent = s.narration.title;
     $('#narr').textContent = s.narration.text;
     if (s.phase !== lastPhase) { announce(`${PHASE_LABEL[s.phase]}. ${s.narration.title}`); lastPhase = s.phase; }
@@ -58,7 +60,8 @@
     const items = s.phase === 'LOBBY' || s.phase === 'INTRO' ? ['LOBBY', 'INTRO', 'NIGHT', 'DAWN', 'DISCUSSION'] : s.phase === 'GAME_OVER' ? ['ELIMINATION', 'GAME_OVER'] : CYCLE;
     const at = items.indexOf(s.phase);
     $('#timeline').innerHTML = items.map((p, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${PHASE_LABEL[p]}${i === at ? '<span class="sr"> (now)</span>' : ''}</li>`).join('');
-    $('#deck').innerHTML = s.deck ? 'In this city:<br>' + Object.entries(s.deck).filter(([, k]) => k).map(([id, k]) => `<b>${k}</b> ${esc(id === 'mafioso' ? 'Mafia' : id[0].toUpperCase() + id.slice(1) + (k > 1 ? 's' : ''))}`).join(' · ') : '';
+    const nm = (id, k) => (k > 1 ? (id === 'mafioso' ? 'Mafiosi' : (s.guide.find((r) => r.id === id) || { name: id }).name + 's') : (s.guide.find((r) => r.id === id) || { name: id }).name);
+    $('#deck').innerHTML = s.mystery ? 'In this city:<br><b>Mystery</b> · the roles are secret' : s.deck ? 'In this city:<br>' + Object.entries(s.deck).filter(([, k]) => k).map(([id, k]) => `<b>${k}</b> ${esc(nm(id, k))}`).join(' · ') : '';
     $('#pause').hidden = !s.paused;
     panel(s);
     people(s);
@@ -72,7 +75,7 @@
       const url = `${location.host}/join/${s.code}`;
       h = `<div class="join"><img src="/qr/${s.code}.svg" alt="QR code to join"><div style="text-align:left"><div class="eyebrow">Room code</div><div class="code num">${esc(s.code)}</div><div class="url">${esc(url)}</div><div class="cnt">${s.players.length} ${s.players.length === 1 ? 'player has' : 'players have'} taken a seat</div></div></div>`;
     } else if (s.phase === 'INTRO') {
-      h = `<div class="big-note">${s.check.alive} players · roles dealt in secret</div>`;
+      h = `<div class="big-note">${s.check.alive} players · roles dealt in secret</div>${s.mystery ? '' : cast(s)}`;
     } else if (s.phase === 'NIGHT') {
       h = '<div class="big-note">The city sleeps. Eyes closed, phones low.</div>';
     } else if (s.phase === 'NOMINATION') {
@@ -86,9 +89,13 @@
         h = `<div class="ballot">${Object.entries(s.tally.counts).map(([id, k]) => `<div class="cand ${s.tally.result === id ? 'win' : ''}">${portrait(P(id).name)}<div class="nm">${esc(P(id).name)}</div><div class="ct num">${k}</div><div class="bar"><i style="width:${(k / max) * 100}%"></i></div></div>`).join('')}</div>${s.rules.allowAbstain ? `<p class="muted" style="font-size:1.6em;flex-basis:100%;margin:0">${s.tally.abstain} abstained</p>` : ''}`;
       }
     } else if (s.phase === 'GAME_OVER') {
-      h = `<div class="final">${s.players.map((p) => `<div class="row ${p.revealed && p.revealed.faction === 'mafia' ? 'mafia' : ''}">${portrait(p.name)}<div>${esc(p.name)}<small>${p.revealed ? esc(p.revealed.roleName || factionLabel(p.revealed.faction)) : ''}${p.alive ? '' : ' · eliminated'}</small></div></div>`).join('')}</div>`;
+      h = `<div class="final">${s.players.map((p) => `<div class="row f-${p.revealed ? esc(p.revealed.faction) : ''}">${p.revealed && p.revealed.role ? `<img src="${esc(artOf(p.revealed.role))}" alt="">` : portrait(p.name)}<div>${esc(p.name)}<small>${p.revealed ? esc(p.revealed.roleName || factionLabel(p.revealed.faction)) : ''}${p.alive ? '' : ' · eliminated'}</small></div></div>`).join('')}</div>`;
     }
     $('#panel').innerHTML = h;
+  }
+  // The roles in play, as a row of cards (counts only; never who holds them).
+  function cast(s) {
+    return `<div class="cast">${s.guide.map((r) => `<figure class="f-${esc(r.faction)}"><img src="${esc(r.art)}" alt=""><figcaption>${r.count > 1 ? `${r.count}× ` : ''}${esc(r.name)}</figcaption></figure>`).join('')}</div>`;
   }
 
   function people(s) {
@@ -100,7 +107,7 @@
     box.style.setProperty('--w', (z + 1.8) + 'em');
     box.innerHTML = s.players.map((p) => {
       const st = !p.alive ? (p.revealed ? esc(p.revealed.roleName || factionLabel(p.revealed.faction)) : 'Eliminated') : '';
-      return `<div class="person ${p.alive ? '' : 'dead'} ${p.revealed && p.revealed.faction === 'mafia' ? 'mafia' : ''}">${portrait(p.name)}<span class="nm">${esc(p.name)}</span>${st ? `<span class="st">${p.alive ? '' : '✕ '}${st}</span>` : ''}</div>`;
+      return `<div class="person ${p.alive ? '' : 'dead'} ${p.revealed && isCriminal(p.revealed.faction) ? 'mafia' : ''}">${portrait(p.name)}<span class="nm">${esc(p.name)}</span>${st ? `<span class="st">${p.alive ? '' : '✕ '}${st}</span>` : ''}</div>`;
     }).join('');
   }
 
@@ -117,8 +124,9 @@
   let revealTimer;
   function showReveal(v, label) {
     const box = $('#reveal');
-    const what = v.revealed ? (v.revealed.roleName ? `They were the ${v.revealed.roleName}` : v.revealed.faction === 'mafia' ? 'They were Mafia' : 'They were with the town') : 'Their secret goes with them';
-    box.innerHTML = `<div class="reveal-card"><span class="lbl">${esc(label)}</span>${portrait(v.name)}<div class="who">${esc(v.name)}</div><div class="what">${esc(what)}</div></div>`;
+    const r = v.revealed;
+    const what = r ? (r.roleName ? `They were the ${r.roleName}` : r.faction === 'town' ? 'They were with the town' : r.faction === 'neutral' ? 'They played for themselves' : `They were ${factionLabel(r.faction)}`) : 'Their secret goes with them';
+    box.innerHTML = `<div class="reveal-card ${r && r.role ? 'has-art' : ''}"><span class="lbl">${esc(label)}</span>${portrait(v.name)}${r && r.role ? `<img class="rart" src="${esc(artOf(r.role))}" alt="${esc(r.roleName)} card">` : ''}<div class="who">${esc(v.name)}</div><div class="what">${esc(what)}</div></div>`;
     box.hidden = false;
     clearTimeout(revealTimer);
     revealTimer = setTimeout(() => { box.hidden = true; }, 7000);

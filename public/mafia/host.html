@@ -38,15 +38,14 @@
     <section class="card">
       <h3>Roles</h3>
       <div class="field"><label for="preset">Preset</label><select id="preset"></select><small class="muted" id="presetBlurb"></small></div>
-      <div id="customBox" class="counts" hidden>
-        <label>Mafiosi <input type="number" id="cMaf" min="1" max="20" value="2"></label>
-        <label>Detectives <input type="number" id="cDet" min="0" max="10" value="1"></label>
-        <label>Nurses <input type="number" id="cNur" min="0" max="10" value="1"></label>
-        <small class="muted">Bystanders fill the remaining seats.</small>
-      </div>
-      <details class="pending"><summary>Other roles (rules pending)</summary><p class="muted small" id="pendingList"></p></details>
+      <div id="customBox" hidden><div id="customRoles" class="rolecounts"></div><small class="muted">Bystanders fill the remaining seats.</small></div>
+      <div class="field"><label for="gang">Name of the criminal family</label>
+        <select id="gang"></select>
+        <input id="gangCustom" maxlength="24" placeholder="Your own name, e.g. The Westside Crew" hidden style="margin-top:8px">
+        <small class="muted">Used on cards, narration and Detective results.</small></div>
+      <details class="pending"><summary>All roles and what they do</summary><div id="roleGuide" class="small"></div></details>
       <h3 style="margin-top:14px">Rules</h3>
-      <div class="field"><label for="reveal">When someone is eliminated, reveal</label><select id="reveal"><option value="full">their role</option><option value="faction">only Mafia or Town</option><option value="none">nothing</option></select></div>
+      <div class="field"><label for="reveal">When someone is eliminated, reveal</label><select id="reveal"><option value="full">their role</option><option value="faction">only their side</option><option value="none">nothing</option></select></div>
       <div class="field"><label for="tie">If the vote ties</label><select id="tie"><option value="none">nobody is eliminated</option><option value="revote">one second vote between the tied names (house rule)</option></select></div>
       <div class="field"><label for="thr">Nominations needed to stand trial</label><input type="number" id="thr" min="1" max="5" value="1"></div>
       <div class="field"><label for="tally">After voting, show</label><select id="tally"><option value="counts">the vote counts (never who voted)</option><option value="result">only the result</option></select></div>
