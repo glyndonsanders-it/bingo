@@ -851,4 +851,9 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, () => console.log(`Human Bingo rooms on http://localhost:${PORT}`));
+server.listen(PORT, () => {
+  console.log(`Party Console running — open http://localhost:${PORT} on this computer`);
+  // Hosting from a laptop: phones on the same Wi-Fi use one of these addresses (open the host page on it so QR codes work).
+  const lan = Object.values(require('os').networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => `http://${a.address}:${PORT}`);
+  if (lan.length) console.log(`Phones on the same Wi-Fi: ${lan.join('  or  ')}`);
+});

@@ -126,7 +126,14 @@ npm install
 npm start
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. The terminal also prints this computer's Wi-Fi address (like `http://192.168.1.23:3000`).
+
+**Hosting a party from your laptop (free):**
+- Open the host page on the Wi-Fi address, not `localhost`. QR codes and join links use the address the host page is opened on, so phones can follow them.
+- Phones must be on the same Wi-Fi. If Windows asks, allow Node through the firewall.
+- Keep the laptop plugged in and awake for the whole event.
+- Players on other networks or mobile data: run a free tunnel such as `cloudflared tunnel --url http://localhost:3000` and open the host page on the address it prints.
+- Games and photos are stored in the `data` folder.
 
 | Env var | Default | |
 |---|---|---|
