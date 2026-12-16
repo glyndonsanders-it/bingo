@@ -2,6 +2,13 @@
 // Find Someone Who… — Human Bingo rooms server
 // Express + Socket.IO + SQLite (node:sqlite). One process comfortably serves 300+ players per room.
 
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major < 22 || (major === 22 && minor < 5)) {
+  console.error(`This app needs Node.js 22.5 or newer, and this computer has ${process.version}.`);
+  console.error('Install the current LTS version from https://nodejs.org, open a new terminal window, then run npm start again.');
+  process.exit(1);
+}
+
 const express = require('express');
 const http = require('http');
 const path = require('path');
