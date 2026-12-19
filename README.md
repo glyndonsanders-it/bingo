@@ -143,6 +143,14 @@ Open http://localhost:3000. The terminal also prints this computer's Wi-Fi addre
 | `ROOMS_PER_IP_PER_HOUR` | 40 | Room-creation limit per network |
 | `PHOTO_BUDGET_MB` | 400 | Safety limit for all stored photos together. When it's reached, new photos stay on players' phones and the game carries on. |
 
+## Deploy free on Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/glyndonsanders-it/bingo)
+
+Sign in with GitHub, click **Deploy Blueprint**, and you get a free `https://party-console-xxxx.onrender.com` address (settings in `render.yaml`). No credit card is needed.
+Free instances sleep after 15 minutes without visitors; the first visit after that takes about a minute, so open the site a few minutes before the event.
+Saved rooms and photos reset when it sleeps or redeploys, and games in progress are fine while people are playing.
+
 ## Deploy on Railway
 
 The repo includes a `Dockerfile` and `railway.json` (health check `/healthz`, single replica).

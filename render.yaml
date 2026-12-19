@@ -1,0 +1,14 @@
+# One-click deploy on Render's free plan: https://render.com/deploy?repo=https://github.com/glyndonsanders-it/bingo
+# Free instances sleep after 15 minutes without visitors and start again (about a minute) on the next visit.
+# Their disk is temporary: saved rooms and photos reset when the instance sleeps or redeploys.
+services:
+  - type: web
+    name: party-console
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PHOTO_BUDGET_MB
+        value: "200"
