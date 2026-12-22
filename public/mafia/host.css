@@ -123,3 +123,26 @@ dialog.rejoin .row{display:flex;gap:8px;justify-content:center}
 .nightplan i{color:var(--muted)}
 .nightplan summary{cursor:pointer}
 @media (max-width:640px){.nightplan li{grid-template-columns:1fr}}
+
+/* Setup: Room and Timers on the left, Roles wide on the right; the Create button stays in reach */
+.pill:empty{display:none}
+.opt input{width:20px!important;height:20px;min-height:0;flex:none;margin-top:2px;accent-color:var(--gold)}
+.opt span{line-height:1.35}
+.opt small{color:var(--muted)}
+@media (min-width:980px){
+  .setupgrid{grid-template-columns:minmax(300px,1fr) minmax(0,1.7fr);grid-template-areas:"room roles" "timers roles" "bar bar"}
+  .setupgrid>section:nth-of-type(1){grid-area:room}
+  .setupgrid>section:nth-of-type(2){grid-area:roles}
+  .setupgrid>section:nth-of-type(3){grid-area:timers}
+  .setupgrid>.createbar{grid-area:bar}
+}
+.createbar{position:sticky;bottom:0;z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(15,12,10,.96);backdrop-filter:blur(6px);box-shadow:0 -10px 30px rgba(0,0,0,.45)}
+.createbar .cb-status{flex:1;min-width:200px;font-size:.92rem}
+.createbar .cb-status b{color:var(--ivory)}
+.createbar .cb-status.ok b{color:#9fd3b4}.createbar .cb-status.bad b{color:#f2a5a5}.createbar .cb-status.warn b{color:var(--gold-light)}
+.createbar .err{margin:0;flex-basis:100%;order:3}
+.createbar .err:empty{display:none}
+.createbar .btn{min-width:200px}
+@media (max-width:560px){.createbar .btn{width:100%}}
+/* GM player list: let the status line wrap instead of cutting it off */
+.players li small{white-space:normal}

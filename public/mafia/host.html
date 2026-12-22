@@ -23,7 +23,7 @@
 <!-- Setup wizard (new room) and lobby settings share this form -->
 <main id="setup" class="setup" hidden>
   <div class="intro"><p class="eyebrow">New game</p><h2 class="serif">Set the scene</h2><p class="muted">The server deals the roles in secret. If you only run the game, this dashboard shows you everyone's role once they're dealt. If you also play, it stays blind and your role lives only on your phone.</p></div>
-  <form id="sf" class="grid2">
+  <form id="sf" class="grid2 setupgrid">
     <section class="card">
       <h3>Room</h3>
       <div class="field"><label for="title">Game name</label><input id="title" maxlength="40" value="Mafia Night"></div>
@@ -65,9 +65,12 @@
         <label>Voting (sec) <input type="number" id="tVote" min="0" max="1800" value="60"></label>
         <label>Night (sec) <input type="number" id="tNight" min="0" max="900" value="0"></label>
       </div>
-      <p class="err" id="serr" role="alert"></p>
-      <button class="btn gold big block" id="createBtn">Create room</button>
     </section>
+    <div class="createbar">
+      <div class="cb-status" id="cbStatus" aria-live="polite"></div>
+      <p class="err" id="serr" role="alert"></p>
+      <button class="btn gold big" id="createBtn">Create room</button>
+    </div>
   </form>
 </main>
 

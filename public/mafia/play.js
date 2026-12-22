@@ -2,6 +2,16 @@
 (function () {
   const { $, $$, esc, code, portrait, setPhotoAuth, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, isCriminal, guideHTML } = Noir;
   let CODE = code();
+
+  // Keep the phone screen awake while a game is open (where the browser allows it), so nobody misses their turn.
+  (function keepAwake() {
+    if (!('wakeLock' in navigator)) return;
+    let lock = null;
+    const ask = () => { if (document.visibilityState === 'visible' && !lock) navigator.wakeLock.request('screen').then((l) => { lock = l; l.addEventListener('release', () => { lock = null; }); }).catch(() => {}); };
+    document.addEventListener('visibilitychange', ask);
+    document.addEventListener('pointerdown', ask, { passive: true });
+    ask();
+  })();
   const tokenKey = () => 'mf:' + CODE;
   // A rejoin link from the Game Master (…/play#t=TOKEN) puts this device back in that player's seat.
   const handed = new URLSearchParams(location.hash.slice(1)).get('t');
@@ -105,7 +115,7 @@
     }
     $('#chap').textContent = s.phase === 'NIGHT' ? `Night ${s.round}` : s.round ? `Day ${s.round}` : s.title;
     $('#phTitle').textContent = s.narration.title;
-    $('#phNarr').textContent = s.narration.text;
+    $('#phNarr').textContent = s.phase === 'LOBBY' ? 'Waiting for the game to begin.' : s.narration.text;
     renderAction(s);
     renderRole(s);
     $('#history').innerHTML = s.me.history.length ? s.me.history.slice().reverse().map((h) => `<li><time>${new Date(h.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>${esc(h.text)}</li>`).join('') : '<li class="empty">Nothing yet. Results of your night actions appear here.</li>';
@@ -131,8 +141,10 @@
     }
     switch (s.phase) {
       case 'LOBBY':
-        h += state(me.ready ? 'ok' : 'wait', me.ready ? '✓' : '…', me.ready ? 'You are ready' : 'You are in', `${s.players.length} players have joined. The Game Master starts the game.`);
+        h += state(me.ready ? 'ok' : 'wait', me.ready ? '✓' : '…', me.ready ? 'You are ready' : 'You’re in, ' + me.name, me.ready ? 'The Game Master starts the game when everyone is in.' : 'Tap “I’m ready” when you’re set.');
         h += `<button class="btn ${me.ready ? 'ghost' : 'gold'} big block" id="readyBtn">${me.ready ? 'Not ready yet' : 'I’m ready'}</button>`;
+        h += `<div class="here"><p class="eyebrow">At the table · ${s.players.length}</p><ul>${s.players.map((p) => `<li class="${p.ready ? 'rd' : ''}">${portrait(p)}<span>${esc(p.name)}${p.id === me.id ? ' <small>(you)</small>' : ''}</span></li>`).join('')}</ul></div>`;
+        h += `<ol class="howto"><li><b>Get a secret role.</b> It appears on this phone. Keep the screen to yourself.</li><li><b>At night,</b> everyone taps something on their phone, so nobody stands out.</li><li><b>By day,</b> talk, nominate suspects and vote someone out.</li></ol>`;
         break;
       case 'INTRO':
         h += me.seenRole ? state('ok', '✓', 'You know your role', 'Keep it secret. Night falls soon.') : state('wait', '!', 'Learn your role', 'Open “My role” and press and hold to reveal it.');
@@ -188,6 +200,7 @@
     const k = n.kill, a = n.ability;
     const fam = s.me.role && s.me.role.faction === 'yakuza' ? 'clan' : 'family';
     if (k) {
+      h += '<div class="actsec">';
       const team = k.teamPicks.map((t) => `${esc(t.name)}: ${t.pick ? esc(P(t.pick).name) : '…'}`).join(' · ');
       if (!k.allowed) {
         h += state('ok', '☾', `The ${fam} meets`, 'No kill on the first night. Take note of who your teammates are, without giving them away.') +
@@ -201,10 +214,12 @@
         h += targetGrid(k.targets, { selected: pickedPart === 'kill' ? picked : k.pick, part: 'kill' });
         h += `<button class="btn red big block" data-submit="kill" ${pickedPart === 'kill' && picked !== k.pick ? '' : 'disabled'}>${k.pick && pickedPart !== 'kill' ? `Waiting for your ${fam}…` : 'Mark ' + (pickedPart === 'kill' ? esc(P(picked).name) : 'a target')}</button>`;
       }
+      h += '</div>';
     }
     if (!k && s.me.team && s.round === 1) h += state('ok', '☾', 'You work with the Mafia', 'Take note of your allies. They know you too, and they can’t target you.') + teamHTML(s.me, 'family');
     if (a) {
       if (k && k.allowed) h += '<div class="sep"></div>';
+      h += '<div class="actsec">';
       const m = a.modes.find((x) => x.mode === mode) || a.modes.find((x) => x.targets.length) || a.modes[0];
       const any = a.modes.some((x) => x.targets.length);
       if (a.done) {
@@ -227,6 +242,7 @@
         h += `<button class="btn ${m.kind === 'shoot' ? 'red' : 'gold'} big block" data-submit="ability" ${ready ? '' : 'disabled'}>${esc(m.verb)}${p1 ? ' ' + esc(P(p1).name) : ''}${m.pick2 && picked2 ? ' & ' + esc(P(picked2).name) : ''}</button>`;
         if (a.canSkip) h += '<button class="btn ghost block" id="skip" style="margin-top:10px">Not tonight</button>';
       }
+      h += '</div>';
     }
     if (n.sleep && !n.done && !(a)) h += '<button class="btn gold big block" id="sleep">Ready for morning</button>';
     if (n.done && !(k && k.allowed && !k.decided)) h += '<p class="muted small" style="text-align:center">You are done for tonight.</p>';

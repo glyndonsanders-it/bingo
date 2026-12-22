@@ -2,6 +2,15 @@
 (function () {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Keep the phone screen awake while a game is open (where the browser allows it), so nobody misses their turn.
+  (function keepAwake() {
+    if (!('wakeLock' in navigator)) return;
+    let lock = null;
+    const ask = () => { if (document.visibilityState === 'visible' && !lock) navigator.wakeLock.request('screen').then((l) => { lock = l; l.addEventListener('release', () => { lock = null; }); }).catch(() => {}); };
+    document.addEventListener('visibilitychange', ask);
+    document.addEventListener('pointerdown', ask, { passive: true });
+    ask();
+  })();
   const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   const LS = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },

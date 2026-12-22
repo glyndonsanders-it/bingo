@@ -87,3 +87,18 @@ body.play{min-height:100vh;padding-bottom:calc(72px + env(safe-area-inset-bottom
 .modes button[aria-checked=true]{background:var(--gold);color:#140f0a}
 .modes button:disabled{opacity:.45;cursor:not-allowed}
 .modes button:focus-visible{outline:2px solid var(--gold-light);outline-offset:2px}
+
+/* Keep the confirm button in reach above the tab bar, however long the list of names */
+#action .actsec{position:relative}
+#action [data-submit],#action #submit{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 10px 0 6px #090807,0 -14px 22px 4px rgba(9,8,7,.85)}
+#action [data-submit]:disabled,#action #submit:disabled{box-shadow:none;position:static}
+/* Lobby: who's at the table, and how the game works */
+.here{margin-top:18px}
+.here ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px 14px}
+.here li{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;text-align:center;font-size:.8rem;color:var(--muted)}
+.here li .portrait{--pz:48px;opacity:.55}
+.here li.rd .portrait{opacity:1;box-shadow:0 0 0 2px #5c9b78}
+.here li span{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.here li small{font-size:.7rem}
+.howto{margin:20px 0 0;padding:14px 16px 14px 34px;border:1px solid var(--line-soft);border-radius:14px;display:grid;gap:8px;color:var(--muted);font-size:.92rem}
+.howto b{color:var(--ivory)}

@@ -60,6 +60,9 @@
       $('#deckCheck').className = 'deckcheck ' + (r.errors.length ? 'bad' : r.warnings.length ? 'warn' : 'ok');
       $('#deckCheck').innerHTML = `<div class="dk-head"><b>${r.errors.length ? '✕ This deck can’t start' : r.warnings.length ? '! Playable, with notes' : '✓ Deck is valid'}</b><span class="muted small">for ${r.players} player${r.players === 1 ? '' : 's'}</span></div>${sides ? `<div class="sides">${sides}</div>` : ''}<p class="small" style="margin:6px 0 0">${list}</p>${[...r.errors.map((e) => `<li class="e">${esc(e)}</li>`), ...r.warnings.map((e) => `<li>${esc(e)}</li>`)].length ? `<ul>${[...r.errors.map((e) => `<li class="e">${esc(e)}</li>`), ...r.warnings.map((e) => `<li>${esc(e)}</li>`)].join('')}</ul>` : ''}`;
       $('#createBtn').disabled = !S && r.errors.length > 0 && r.players >= 5;
+      const cb = $('#cbStatus');
+      cb.className = 'cb-status ' + (r.errors.length ? 'bad' : r.warnings.length ? 'warn' : 'ok');
+      cb.innerHTML = `<b>${r.errors.length ? '✕ Fix the deck first' : r.warnings.length ? '! Deck playable, with notes' : '✓ Ready'}</b> <span class="muted">· ${esc((PRESETS[$('#preset').value] || {}).label || '')} · ${r.players} players${r.errors.length ? ` · ${esc(r.errors[0])}` : ''}</span>`;
     }, 150);
   }
   function gangUI() {

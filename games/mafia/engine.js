@@ -829,7 +829,7 @@ function nightPlan(G) {
 }
 function playerView(G, id, connected) {
   const me = P(G, id);
-  const base = { ...common(G), players: publicPlayers(G, connected).map(({ ready, seenRole, online, ...x }) => x) };
+  const base = { ...common(G), players: publicPlayers(G, connected).map(({ ready, seenRole, online, ...x }) => (G.pub.phase === 'LOBBY' ? { ...x, ready } : x)) }; // who's ready is only shown in the lobby
   if (!me) return { ...base, me: null };
   const roleId = G.sec.roles[id];
   const out = { id, name: me.name, alive: me.alive, ready: me.ready, seenRole: me.seenRole, silenced: G.pub.silenced.includes(id), role: roleCard(G, roleId), team: null, night: null, nomination: null, vote: null };
