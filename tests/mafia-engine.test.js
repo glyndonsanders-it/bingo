@@ -271,10 +271,11 @@ test('Godfather silences a voter; Hypnotist redirects a vote; Judge counts twice
   assert.equal(isAlive(G, 'p3'), false);
 });
 
-test('Femme Fatale takes her mark down; the Impostor is Mafia, looks innocent and is revealed as a Bystander', () => {
+test('Femme Fatale takes her mark down; the Impostor is an independent who looks innocent, shows as a Bystander and wins by surviving', () => {
   const G = cast(['thug', 'femme_fatale', 'impostor', 'detective', 'bystander', 'bystander', 'bystander', 'bystander']);
-  assert.equal(E.playerView(G, 'p2').me.role.faction, 'mafia');
-  assert.deepEqual(E.playerView(G, 'p0').me.team.map((t) => t.id).sort(), ['p1', 'p2'], 'the Impostor is in the family');
+  assert.equal(E.playerView(G, 'p2').me.role.faction, 'neutral');
+  assert.deepEqual(E.playerView(G, 'p0').me.team.map((t) => t.id).sort(), ['p1'], 'the Impostor is not in the family');
+  assert.ok(!(E.playerView(G, 'p2').me.team || []).length, 'the Impostor knows nobody');
   E.nightAction(G, 'p1', 'p4');
   E.nightAction(G, 'p3', 'p2');
   dawn(G);
@@ -285,20 +286,22 @@ test('Femme Fatale takes her mark down; the Impostor is Mafia, looks innocent an
   for (const p of ['p0', 'p2', 'p3', 'p5', 'p6']) E.vote(G, p, 'p1');
   go(G);
   assert.equal(isAlive(G, 'p1'), false); assert.equal(isAlive(G, 'p4'), false, 'mark taken down');
+  // Voted out: shown as a Bystander
+  const V = cast(['thug', 'impostor', 'bystander', 'bystander', 'bystander', 'bystander', 'bystander']);
+  dawn(V); go(V); go(V);
+  E.nominate(V, 'p2', 'p1'); go(V);
+  for (const p of ['p0', 'p2', 'p3']) E.vote(V, p, 'p1');
+  go(V);
+  assert.equal(V.pub.players.find((p) => p.id === 'p1').revealed.roleName, 'Bystander');
+  // Alive at the end: wins alongside the winning side
   const I = cast(['thug', 'impostor', 'bystander', 'bystander', 'bystander', 'bystander', 'bystander']);
   dawn(I); go(I); go(I);
-  E.nominate(I, 'p2', 'p1'); go(I);
-  for (const p of ['p0', 'p2', 'p3']) E.vote(I, p, 'p1');
+  E.nominate(I, 'p2', 'p0'); go(I);
+  for (const p of ['p1', 'p2', 'p3', 'p4']) E.vote(I, p, 'p0');
   go(I);
-  assert.equal(I.pub.players.find((p) => p.id === 'p1').revealed.roleName, 'Bystander');
-  assert.equal(I.pub.outcome, null, 'the family is not gone yet');
-  go(I);
-  kill(I, ['p0'], 'p2'); nextNight(I);
-  dawn(I); go(I); go(I);
-  E.nominate(I, 'p3', 'p0'); go(I);
-  for (const p of ['p3', 'p4', 'p5']) E.vote(I, p, 'p0');
-  go(I);
-  assert.equal(I.pub.outcome.winner, 'town', 'Civilians win when every Mafia member (Impostor included) is gone');
+  assert.equal(I.pub.outcome.winner, 'town', 'the Impostor does not keep the Mafia alive');
+  while (I.pub.phase !== 'GAME_OVER') go(I);
+  assert.deepEqual(I.pub.outcome.survivors, ['p1'], 'the surviving Impostor wins too');
 });
 
 test('Psycho kills from night 2 and wins in the last two; Loner wins when voted out', () => {

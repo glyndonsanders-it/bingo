@@ -168,21 +168,22 @@ const ok = (name) => { passed++; console.log('  ✓ ' + name); };
   const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7), Buffer.from([0xff, 0xd9])]);
   const up = (tok, body = jpg) => fetch(BASE + '/api/mafia/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-player-token': tok }, body });
   assert.equal((await up('forged')).status, 401);
-  assert.equal((await up(players[1].token, Buffer.from('not a jpeg, just some text that is long enough to pass the size check'.repeat(3)))).status, 400);
-  assert.equal((await up(players[1].token)).status, 200);
-  const purl = `${BASE}/mafia/photo/${room.code}/${players[1].id}.jpg`;
+  const ph = players.filter((p) => p !== lost); // the rejoined seat's old token is dead by design
+  assert.equal((await up(ph[0].token, Buffer.from('not a jpeg, just some text that is long enough to pass the size check'.repeat(3)))).status, 400);
+  assert.equal((await up(ph[0].token)).status, 200);
+  const purl = `${BASE}/mafia/photo/${room.code}/${ph[0].id}.jpg`;
   assert.equal((await fetch(purl)).status, 403);
   assert.equal((await fetch(purl + '?d=wrong')).status, 403);
   assert.equal((await fetch(purl + '?t=' + jx0.token)).status, 403, 'a player of another room');
   assert.equal((await fetch(purl + '?d=' + room.displayKey)).status, 200);
   assert.equal((await fetch(purl + '?k=' + room.hostKey)).status, 200);
-  assert.equal((await fetch(purl + '?t=' + players[2].token)).status, 200);
+  assert.equal((await fetch(purl + '?t=' + ph[1].token)).status, 200);
   await sleep(100);
-  assert.ok(players[3].last.players.find((x) => x.id === players[1].id).photo > 0);
+  assert.ok(ph[2].last.players.find((x) => x.id === ph[0].id).photo > 0);
   assert.ok((await emit(host, 'host:end', { confirm: true })).ok);
   await sleep(150);
   assert.equal((await fetch(purl + '?d=' + room.displayKey)).status, 404);
-  assert.equal((await up(players[1].token)).status, 409);
+  assert.equal((await up(ph[0].token)).status, 409);
   if (process.env.DATA_DIR) assert.ok(!require('fs').existsSync(require('path').join(process.env.DATA_DIR, 'mafia-photos', room.code)), 'photo folder deleted');
   ok('player photos: room-only access, JPEG only, deleted when the game ends');
 

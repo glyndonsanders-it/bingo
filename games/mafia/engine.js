@@ -78,10 +78,10 @@ function countOf(expr, n) {
 function mysteryDeck(n) {
   const counts = { godfather: 1 };
   const add = (id) => { counts[id] = (counts[id] || 0) + 1; };
-  const mobsters = shuffle(['thief', 'snitch', 'lawyer', 'impostor']);
+  const mobsters = shuffle(['thief', 'snitch', 'lawyer']);
   const crim = Math.max(2, Math.floor(n / 4));
   for (let i = 1; i < crim; i++) add(mobsters.length && crypto.randomInt(2) ? mobsters.pop() : 'thug');
-  const indies = shuffle(['psycho', 'femme_fatale', 'loner']);
+  const indies = shuffle(['psycho', 'femme_fatale', 'loner', 'impostor']);
   for (let i = 0, k = Math.floor(n / 10); i < k; i++) if (crypto.randomInt(3)) add(indies.pop());
   const town = shuffle(['jailer', 'priest', 'judge', 'sheriff', 'nurse', 'bodyguard', 'vixen', 'hypnotist', 'journalist']);
   for (const r of ['detective', ...town.slice(0, Math.max(1, Math.floor((n - crim) / 2) - 1))]) add(r);
