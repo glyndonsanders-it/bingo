@@ -6,6 +6,17 @@
 <meta name="theme-color" content="#07070b">
 <link rel="manifest" href="/mafia/manifest.webmanifest">
 <title>Party Console – pick a game</title>
+<meta name="description" content="Party games for a room full of phones: Human Bingo and Mafia. Host on a big screen, everyone joins with a code.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Party Console">
+<meta property="og:title" content="Party Console – Human Bingo and Mafia">
+<meta property="og:description" content="Party games for a room full of phones. Host on a big screen, everyone joins with a code.">
+<meta property="og:url" content="__ORIGIN__/">
+<meta property="og:image" content="__ORIGIN__/console/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="__ORIGIN__/console/og.jpg">
 <style>
 @font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url(/fonts/inter/inter-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url(/fonts/inter/inter-latin-600-normal.woff2) format('woff2')}
@@ -67,7 +78,8 @@ body{margin:0;min-height:100vh;background:#07070b;color:var(--ink);font-family:I
 .tile.soon{background:rgba(255,255,255,.08);border:1px dashed var(--glass-line);box-shadow:none;cursor:default;display:grid;place-items:center;color:var(--muted);font-size:1.6rem}
 .label{align-self:flex-end;min-width:8em;padding-bottom:16px;font-size:1.05rem;font-weight:600;white-space:nowrap}
 /* tile art */
-.t-bingo{background:#2f4bff}
+.t-bingo{background:#2f4bff url(/console/tile-bingo.jpg) center/cover}
+.t-bingo.img .ic{display:none}
 .t-bingo .tag{position:absolute;left:12%;right:12%;top:14%;height:30%;background:#fff;border-radius:8px;overflow:hidden;transform:rotate(-5deg)}
 .t-bingo .tag::before{content:"";display:block;height:38%;background:#d62839}
 .t-bingo .grid{position:absolute;left:22%;right:22%;top:52%;display:grid;grid-template-columns:repeat(3,1fr);gap:6%;transform:rotate(4deg)}
@@ -157,7 +169,7 @@ dialog ol b{color:var(--ink)}
 
 <div class="shelf-row">
   <div class="shelf" id="shelf" role="listbox" aria-label="Games" aria-orientation="horizontal">
-    <button class="tile t-bingo" role="option" data-game="bingo" aria-label="Human Bingo"><span class="ic"><span class="tag"></span><span class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></button>
+    <button class="tile t-bingo img" role="option" data-game="bingo" aria-label="Human Bingo"><span class="ic"><span class="tag"></span><span class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></button>
     <button class="tile t-mafia" role="option" data-game="mafia" aria-label="Mafia" style="background-image:url(/mafia/cards/godfather.jpg)"><span class="ic"></span></button>
     <div class="tile soon" aria-hidden="true" title="More games coming soon">+</div>
   </div>

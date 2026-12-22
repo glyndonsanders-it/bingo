@@ -340,7 +340,12 @@ app.use(express.static(pub, { index: false, maxAge: '5m' }));
 const mafia = require('./games/mafia/routes')({ app, io, db, express, QRCode, pub, dataDir: DATA_DIR, otherCodeTaken: (c) => !!q.room.get(c), log: (m) => console.log(`[${new Date().toISOString()}] ${m}`) });
 const codeTaken = (c) => !!q.room.get(c) || mafia.exists(c);
 const page = (f) => (req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(pub, f)); };
-app.get('/', page('index.html'));
+let homeHtml = null;
+app.get('/', (req, res) => {
+  homeHtml ??= fs.readFileSync(path.join(pub, 'index.html'), 'utf8');
+  const origin = `${req.protocol}://${req.get('host')}`.replace(/[<>"']/g, '');
+  res.set('Cache-Control', 'no-cache').type('html').send(homeHtml.replaceAll('__ORIGIN__', origin));
+});
 app.get(['/host', '/host/:code'], page('host.html'));
 app.get('/join/:code', (req, res, next) => (mafia.exists(req.params.code) ? res.redirect(mafia.lookup(req.params.code).url) : next()));
 app.get(['/join', '/join/:code'], page('play.html'));
