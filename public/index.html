@@ -53,6 +53,7 @@ body{margin:0;min-height:100vh;background:#07070b;color:var(--ink);font-family:I
 .h-mafia .rain{position:absolute;inset:0;background:repeating-linear-gradient(105deg,transparent 0 22px,rgba(242,232,213,.05) 22px 23px)}
 /* A real photo, when present, replaces the fallback art */
 .hero.photo>*{display:none}
+.hero.photo{background-color:#07070b;background-size:cover;background-position:right center;background-repeat:no-repeat}
 
 /* ── Status bar ── */
 .status{position:relative;z-index:2;display:flex;align-items:center;gap:clamp(12px,2vw,26px);padding:max(18px,env(safe-area-inset-top)) clamp(16px,4vw,56px) 6px}
@@ -151,6 +152,20 @@ dialog ol b{color:var(--ink)}
 .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
 .row .btn{padding:12px 20px;min-height:46px;font-size:1rem}
 @media (prefers-reduced-motion:reduce){.hero,.tile,.btn,.qcard{transition:none}.hero{transform:none}}
+@media (min-width:701px) and (max-height:820px){
+  .feature{padding-top:12px;padding-bottom:12px}
+  .logo-mafia{font-size:clamp(3rem,12vh,6rem)}
+  .logo-mafia small{margin-top:8px}
+  .logo-bingo i{font-size:clamp(2.6rem,10vh,5rem)}
+  .blurb{margin:12px 0 10px}
+  .chips{margin-bottom:14px}
+  .quick h2{margin-bottom:6px}
+  .tile{width:clamp(60px,9vh,80px)}
+  .tile[aria-current=true]{width:clamp(96px,16vh,140px)}
+  .hintkeys{display:none}
+  .qcard{padding-top:8px;padding-bottom:8px;min-height:60px}
+  .cards{max-width:1200px;grid-template-columns:repeat(4,1fr)}
+}
 </style>
 </head>
 <body>
