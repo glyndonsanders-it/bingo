@@ -193,6 +193,11 @@ const alive = (G) => G.pub.players.filter((p) => p.alive);
 const R = (G, id) => ROLES[G.sec.roles[id]];
 const factionOf = (G, id) => (R(G, id) ? R(G, id).faction : null);
 const gangOf = (G, id) => (GANGS.includes(factionOf(G, id)) ? factionOf(G, id) : null);
+// The Femme Fatale works with the Mafia: she and the Mafia see each other (all shown as Mafia) and the Mafia
+// can't target her. She keeps her own power, takes no part in the kill and still wins by surviving.
+const ALLIES = { femme_fatale: 'mafia' };
+const allyOf = (G, id) => { const a = ALLIES[G.sec.roles[id]]; return a && G.pub.players.some((p) => factionOf(G, p.id) === a) ? a : null; };
+const sideOf = (G, id) => gangOf(G, id) || allyOf(G, id);
 
 function addPlayer(G, { id, name, bot }) {
   if (G.pub.phase !== 'LOBBY') return { error: 'This game has already started. Already playing? Ask the Game Master for your rejoin QR code.' };
@@ -269,7 +274,7 @@ function abilityTargets(G, id) {
 }
 const killTargets = (G, id) => {
   const g = gangOf(G, id);
-  return g && G.sec.night && G.sec.night.killAllowed ? alive(G).filter((p) => gangOf(G, p.id) !== g).map((p) => p.id) : [];
+  return g && G.sec.night && G.sec.night.killAllowed ? alive(G).filter((p) => sideOf(G, p.id) !== g).map((p) => p.id) : [];
 };
 // Gang decision: a living leader (Godfather) decides; otherwise every living member must agree. `skip` = members to ignore.
 function gangDecision(G, gang, skip = new Set()) {
@@ -754,7 +759,8 @@ function playerView(G, id, connected) {
   const roleId = G.sec.roles[id];
   const out = { id, name: me.name, alive: me.alive, ready: me.ready, seenRole: me.seenRole, silenced: G.pub.silenced.includes(id), role: roleCard(G, roleId), team: null, night: null, nomination: null, vote: null };
   const g = roleId && gangOf(G, id);
-  if (g) out.team = G.pub.players.filter((p) => p.id !== id && gangOf(G, p.id) === g).map((p) => ({ id: p.id, name: p.name, alive: p.alive, side: gangLabel(G, g) })); // teammates see the side, never each other's exact role
+  const side = roleId && sideOf(G, id);
+  if (side) out.team = G.pub.players.filter((p) => p.id !== id && sideOf(G, p.id) === side).map((p) => ({ id: p.id, name: p.name, alive: p.alive, side: gangLabel(G, side) })); // teammates see the side, never each other's exact role
   if (G.pub.phase === 'NIGHT' && G.sec.night && me.alive) {
     const n = G.sec.night;
     const night = { round: n.round, done: nightDone(G, id), kill: null, ability: null };

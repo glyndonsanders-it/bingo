@@ -362,6 +362,20 @@ test('blind views: host (when playing) and display payloads contain no secret as
   assert.deepEqual(E.playerView(G, m[0]).me.team.map((x) => x.id), [m[1]]);
 });
 
+test('the Femme Fatale is on the Mafia team list (shown as Mafia) and the Mafia cannot target her', () => {
+  const G = cast(['mafioso', 'mafioso', 'femme_fatale', 'detective', 'bystander', 'bystander', 'bystander', 'bystander']);
+  const team = (id) => E.playerView(G, id).me.team;
+  assert.deepEqual(team('p2').map((t) => t.id).sort(), ['p0', 'p1']);
+  assert.ok(team('p0').some((t) => t.id === 'p2' && t.side === 'Mafia' && t.role === undefined));
+  assert.equal(team('p3'), null);
+  assert.equal(E.playerView(G, 'p2').me.night && E.playerView(G, 'p2').me.night.kill, null, 'she takes no part in the kill');
+  G.sec.night.killAllowed = true;
+  const tg = E.playerView(G, 'p0').me.night.kill.targets;
+  assert.ok(!tg.includes('p2') && tg.includes('p3'), 'the Mafia cannot target her');
+  const N = cast(['psycho', 'femme_fatale', 'detective', 'bystander', 'bystander']);
+  assert.equal(E.playerView(N, 'p1').me.team, null, 'no Mafia in play: she works alone');
+});
+
 test('a Game Master who does not play sees every role; teammates see only the side', () => {
   const G = game(8, { custom: { godfather: 1, mafioso: 1, vixen: 1, detective: 1 } });
   toNight(G);

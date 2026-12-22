@@ -51,7 +51,7 @@ const ROLES = {
     winsAs: 'survive', ability: { kind: 'block', verb: 'Rob', title: 'Rob someone', help: 'Their night power does nothing tonight.' } },
   hypnotist: { faction: 'neutral', category: 'Support', summary: 'Each night, hypnotise someone so they can’t vote the next day. Win by surviving to the end.',
     winsAs: 'survive', ability: { kind: 'silence', verb: 'Hypnotise', title: 'Hypnotise someone', help: 'They can’t vote tomorrow. Everyone is told.' } },
-  femme_fatale: { faction: 'neutral', category: 'Killing', summary: 'Each night, mark someone. If you are eliminated, your mark goes down with you. Win by surviving to the end.',
+  femme_fatale: { faction: 'neutral', category: 'Killing', summary: 'You work with the Mafia: you know them, they know you, and they can’t target you. Each night, mark someone. If you are eliminated, your mark goes down with you. Win by surviving to the end.',
     winsAs: 'survive', ability: { kind: 'mark', verb: 'Mark', title: 'Mark someone', help: 'If you are eliminated, the person you marked last is eliminated too.' } },
   impostor: { faction: 'neutral', category: 'Deception', summary: 'You look innocent to the Detective and, if eliminated, are revealed as a Bystander. Win by surviving to the end.',
     winsAs: 'survive', appearsInnocent: true, revealAs: 'bystander', ability: { kind: 'note', verb: 'Note', title: 'Note a suspect', help: 'Blend in. Survive to the end.' } },

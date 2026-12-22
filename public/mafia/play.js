@@ -202,6 +202,7 @@
         h += `<button class="btn red big block" data-submit="kill" ${pickedPart === 'kill' && picked !== k.pick ? '' : 'disabled'}>${k.pick && pickedPart !== 'kill' ? `Waiting for your ${fam}…` : 'Mark ' + (pickedPart === 'kill' ? esc(P(picked).name) : 'a target')}</button>`;
       }
     }
+    if (!k && s.me.team && s.round === 1) h += state('ok', '☾', 'You work with the Mafia', 'Silently find your allies in the room. They know you too, and they can’t target you.') + teamHTML(s.me, 'family');
     if (a && (a.targets.length || a.done)) {
       if (k && k.allowed) h += '<div class="sep"></div>';
       if (a.done) h += state('ok', '🔒', a.pick === 'skip' ? 'You held back tonight' : a.pick ? `${a.verb}: ${P(a.pick).name}` : 'Resting', 'Locked for tonight. Keep your eyes closed.');
