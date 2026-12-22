@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#16171c">
+<meta name="theme-color" content="#07070b">
 <link rel="manifest" href="/mafia/manifest.webmanifest">
 <title>Party Console – pick a game</title>
 <style>
@@ -12,145 +12,234 @@
 @font-face{font-family:'Inter';font-weight:700;font-display:swap;src:url(/fonts/inter/inter-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'Caveat';font-weight:700;font-display:swap;src:url(/fonts/caveat/caveat-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'Cormorant Garamond';font-weight:700;font-display:swap;src:url(/fonts/cormorant-garamond/cormorant-garamond-latin-700-normal.woff2) format('woff2')}
-:root{--bg:#ececee;--panel:#ffffff;--ink:#16171c;--muted:#5d6070;--line:#d4d5dc;--focus:#00b4d8;--tile-shadow:0 6px 18px rgba(0,0,0,.12);color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16171c;--panel:#22242b;--ink:#f1f2f5;--muted:#a3a6b4;--line:#33363f;--tile-shadow:0 8px 24px rgba(0,0,0,.45)}}
-:root[data-theme="dark"]{--bg:#16171c;--panel:#22242b;--ink:#f1f2f5;--muted:#a3a6b4;--line:#33363f;--tile-shadow:0 8px 24px rgba(0,0,0,.45)}
+/* A console-style home: the selected game's art fills the screen, the shelf of games sits on top,
+   the game's title and actions sit on the left, quick actions run along the bottom. Always dark, like a TV menu. */
+:root{--ink:#f4f4f7;--muted:rgba(244,244,247,.72);--glass:rgba(16,16,24,.55);--glass-line:rgba(255,255,255,.16);--focus:#fff;--accent:#00b4d8;color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;min-height:100vh;background:#07070b;color:var(--ink);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:none}
-/* Status bar */
-.status{display:flex;align-items:center;gap:14px;padding:max(16px,env(safe-area-inset-top)) clamp(16px,4vw,48px) 8px}
-.avatar{width:44px;height:44px;border-radius:50%;background:conic-gradient(#ff4d6d,#ffd93d,#3ddc97,#00b4d8,#7b61ff,#ff4d6d);display:grid;place-items:center}
-.avatar span{width:36px;height:36px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-weight:700}
-.status h1{font-size:1.05rem;margin:0;font-weight:700;letter-spacing:.02em}
+
+/* ── Full-screen art, one layer per game, cross-fading ── */
+.bg{position:fixed;inset:0;z-index:0;overflow:hidden}
+.hero{position:absolute;inset:0;opacity:0;transform:scale(1.04);transition:opacity .6s ease,transform 1.2s ease;background-size:cover;background-position:center right}
+.hero.on{opacity:1;transform:none}
+.bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,5,9,.92) 0%,rgba(5,5,9,.7) 34%,rgba(5,5,9,.15) 62%,rgba(5,5,9,0) 100%),linear-gradient(0deg,rgba(5,5,9,.92) 0%,rgba(5,5,9,0) 38%),linear-gradient(180deg,rgba(5,5,9,.75) 0%,rgba(5,5,9,0) 26%)}
+/* Fallback art (until a real hero image is dropped into /console/) */
+.h-bingo{background:radial-gradient(60% 70% at 75% 45%,#4f66ff,#2f4bff 45%,#1a2ab8 80%,#0c1450)}
+.h-bingo .art{position:absolute;right:6%;top:16%;width:min(46vw,720px);aspect-ratio:1.1}
+.h-bingo .art .tag{position:absolute;left:4%;right:10%;top:0;background:#fff;border-radius:22px;overflow:hidden;transform:rotate(-5deg);box-shadow:0 14px 0 rgba(0,0,0,.25)}
+.h-bingo .art .tag b{display:block;background:#d62839;color:#fff;text-align:center;font-size:clamp(.9rem,1.6vw,1.6rem);padding:.4em}
+.h-bingo .art .tag i{display:block;text-align:center;font:700 clamp(2.4rem,5.4vw,5.6rem)/1.1 Caveat,cursive;color:#14163a;font-style:normal;padding:.1em 0 .25em}
+.h-bingo .art .grid{position:absolute;left:24%;right:14%;top:44%;display:grid;grid-template-columns:repeat(3,1fr);gap:4%;transform:rotate(4deg)}
+.h-bingo .art .grid span{aspect-ratio:1;background:#fff;border-radius:10%;box-shadow:0 6px 0 rgba(0,0,0,.2)}
+.h-bingo .art .grid span.x{background:#ffd93d}
+.h-bingo .confetti{position:absolute;inset:0;background-image:radial-gradient(#ffd93d 2px,transparent 3px),radial-gradient(#ff4d6d 2px,transparent 3px),radial-gradient(#3ddc97 2px,transparent 3px);background-size:90px 90px,130px 130px,170px 170px;background-position:0 0,40px 60px,80px 20px;opacity:.55}
+.h-mafia{background:radial-gradient(70% 80% at 70% 20%,#651c25,#2a0b10 50%,#090807 85%)}
+.h-mafia .moon{position:absolute;right:16%;top:12%;width:min(16vw,220px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 40%,#f6ead0,#c9b48c 60%,#8d7a5c);box-shadow:0 0 90px rgba(246,234,208,.35)}
+.h-mafia .card{position:absolute;right:6%;top:4%;height:96%;aspect-ratio:3/4;background:center 20%/cover no-repeat;-webkit-mask-image:radial-gradient(62% 56% at 50% 38%,#000 50%,transparent 100%);mask-image:radial-gradient(62% 56% at 50% 38%,#000 50%,transparent 100%);opacity:.95}
+.h-mafia .rain{position:absolute;inset:0;background:repeating-linear-gradient(105deg,transparent 0 22px,rgba(242,232,213,.05) 22px 23px)}
+/* A real photo, when present, replaces the fallback art */
+.hero.photo>*{display:none}
+
+/* ── Status bar ── */
+.status{position:relative;z-index:2;display:flex;align-items:center;gap:clamp(12px,2vw,26px);padding:max(18px,env(safe-area-inset-top)) clamp(16px,4vw,56px) 6px}
+.status .tabs{display:flex;gap:22px;font-weight:700;font-size:1.15rem}
+.status .tabs span{color:var(--muted)}
+.status .tabs b{color:var(--ink)}
 .status .sp{flex:1}
-.clock{font-variant-numeric:tabular-nums;font-weight:600;color:var(--muted)}
-/* Shelf */
-.shelf-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;padding:10px 0 0}
-.label{min-height:2em;padding:0 clamp(16px,4vw,48px);font-size:1.15rem;font-weight:700;color:var(--focus)}
-.shelf{display:flex;gap:clamp(12px,1.6vw,22px);overflow-x:auto;scroll-snap-type:x mandatory;padding:14px clamp(16px,4vw,48px) 22px;scrollbar-width:none}
+.ibtn{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.ibtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}
+.ibtn:hover,.ibtn:focus-visible{background:rgba(255,255,255,.14)}
+.ibtn:focus-visible{box-shadow:0 0 0 3px var(--focus)}
+.clock{font-variant-numeric:tabular-nums;font-weight:600;font-size:1.05rem}
+
+/* ── Shelf of games ── */
+.shelf-row{position:relative;z-index:2;display:flex;align-items:flex-end;gap:16px;padding:14px clamp(16px,4vw,56px) 0}
+.shelf{display:flex;align-items:flex-end;gap:12px;overflow-x:auto;padding:8px 6px 10px;margin:-8px -6px 0;scrollbar-width:none}
 .shelf::-webkit-scrollbar{display:none}
-.tile{flex:none;width:clamp(200px,26vw,300px);aspect-ratio:1;border-radius:6px;border:0;padding:0;cursor:pointer;position:relative;overflow:hidden;box-shadow:var(--tile-shadow);scroll-snap-align:start;transition:transform .15s ease;background:#333;color:inherit;text-align:left}
-.tile:hover{transform:translateY(-3px)}
-.tile[aria-current="true"]{outline:4px solid var(--focus);outline-offset:5px;animation:pulse 1.6s ease-in-out infinite}
-@keyframes pulse{50%{outline-color:color-mix(in srgb,var(--focus) 45%,transparent)}}
-.tile .name{position:absolute;left:0;right:0;bottom:0;padding:12px 14px;font-weight:700;font-size:1.05rem;background:linear-gradient(transparent,rgba(0,0,0,.65));color:#fff}
-.tile.soon{background:var(--panel);border:2px dashed var(--line);box-shadow:none;display:grid;place-items:center;text-align:center;color:var(--muted);cursor:default}
-.tile.soon .name{position:static;background:none;color:var(--muted);font-weight:600}
-/* Tile art: Human Bingo */
+.tile{flex:none;width:clamp(72px,7vw,96px);aspect-ratio:1;border-radius:14px;border:0;padding:0;cursor:pointer;position:relative;overflow:hidden;background:#222;color:inherit;box-shadow:0 8px 22px rgba(0,0,0,.45);transition:width .22s ease,transform .15s ease,box-shadow .2s}
+.tile:hover{transform:translateY(-2px)}
+.tile[aria-current="true"]{width:clamp(110px,11vw,150px);box-shadow:0 0 0 3px var(--focus),0 14px 34px rgba(0,0,0,.6)}
+.tile:focus-visible{box-shadow:0 0 0 3px var(--focus),0 0 0 7px rgba(255,255,255,.3)}
+.tile .ic{position:absolute;inset:0}
+.tile.soon{background:rgba(255,255,255,.08);border:1px dashed var(--glass-line);box-shadow:none;cursor:default;display:grid;place-items:center;color:var(--muted);font-size:1.6rem}
+.label{align-self:flex-end;min-width:8em;padding-bottom:16px;font-size:1.05rem;font-weight:600;white-space:nowrap}
+/* tile art */
 .t-bingo{background:#2f4bff}
-.t-bingo .tag{position:absolute;left:12%;right:12%;top:12%;background:#fff;border-radius:10px;overflow:hidden;transform:rotate(-4deg);box-shadow:0 5px 0 rgba(0,0,0,.25)}
-.t-bingo .tag b{display:block;background:#d62839;color:#fff;text-align:center;font-size:.8rem;padding:4px}
-.t-bingo .tag i{display:block;text-align:center;font:700 2rem/1.1 Caveat,cursive;color:#14163a;font-style:normal;padding:4px 0 8px}
-.t-bingo .grid{position:absolute;left:20%;right:20%;top:52%;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;transform:rotate(3deg)}
-.t-bingo .grid span{aspect-ratio:1;background:#fff;border-radius:4px}
-.t-bingo .grid span.x{background:#ffd93d}
-/* Tile art: Mafia */
-.t-mafia{background:radial-gradient(120% 90% at 50% 0%,#5a1620,#1a0b0d 55%,#090807)}
-.t-mafia .moon{position:absolute;width:22%;aspect-ratio:1;border-radius:50%;right:12%;top:30%;background:radial-gradient(circle at 40% 40%,#f6ead0,#c9b48c 60%,#8d7a5c);box-shadow:0 0 30px rgba(246,234,208,.35)}
-.t-mafia svg{position:absolute;left:4%;bottom:0;width:50%;fill:#050404}
-.t-mafia .city{position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(90deg,#070606 0 9%,transparent 9% 11%,#070606 11% 18%,transparent 18% 20%,#070606 20% 31%,transparent 31% 62%,#070606 62% 70%,transparent 70% 72%,#070606 72% 85%,transparent 85% 87%,#070606 87%);clip-path:polygon(0 30%,9% 30%,9% 0,18% 0,18% 45%,31% 45%,31% 100%,62% 100%,62% 20%,70% 20%,70% 50%,85% 50%,85% 10%,100% 10%,100% 100%,0 100%)}
-.t-mafia .ttl{position:absolute;left:8%;top:10%;text-align:left;font:700 2.6rem/1 'Cormorant Garamond',Georgia,serif;letter-spacing:.14em;color:#e6c47a;text-shadow:0 2px 12px #000}
-/* Detail panel */
-.detail{margin:0 clamp(16px,4vw,48px);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:grid;grid-template-columns:1fr auto;gap:12px 24px;align-items:center}
-.detail h2{margin:0 0 4px;font-size:1.4rem}
-.detail p{margin:0;color:var(--muted)}
-.detail .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.chip{font-size:.8rem;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted)}
-.actions{display:flex;gap:10px;flex-wrap:wrap}
-@media (max-width:640px){.detail{grid-template-columns:1fr}}
-.btn{font:600 1rem/1 Inter,system-ui,sans-serif;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:12px 20px;min-height:46px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
-.btn.pri{background:var(--focus);border-color:var(--focus);color:#04232b}
-.btn:focus-visible,.round:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-/* Dock */
-.dock{display:flex;justify-content:center;gap:clamp(14px,3vw,30px);padding:22px 16px max(22px,env(safe-area-inset-bottom));flex-wrap:wrap}
-.round{display:grid;justify-items:center;gap:6px;background:none;border:0;color:var(--muted);font:600 .8rem Inter,sans-serif;cursor:pointer;text-decoration:none}
-.round span{width:58px;height:58px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;box-shadow:var(--tile-shadow)}
-.round svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:1.8}
-.round:hover span{border-color:var(--focus)}
-dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);width:min(92vw,420px);padding:22px}
-dialog::backdrop{background:rgba(0,0,0,.55)}
-dialog h3{margin:0 0 10px}
-.code-in{width:100%;font:700 2rem/1 Inter,sans-serif;letter-spacing:.3em;text-align:center;text-transform:uppercase;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
-.err{color:#e5484d;font-weight:600;min-height:1.3em;margin:8px 0}
+.t-bingo .tag{position:absolute;left:12%;right:12%;top:14%;height:30%;background:#fff;border-radius:8px;overflow:hidden;transform:rotate(-5deg)}
+.t-bingo .tag::before{content:"";display:block;height:38%;background:#d62839}
+.t-bingo .grid{position:absolute;left:22%;right:22%;top:52%;display:grid;grid-template-columns:repeat(3,1fr);gap:6%;transform:rotate(4deg)}
+.t-bingo .grid i{aspect-ratio:1;background:#fff;border-radius:2px}
+.t-bingo .grid i:nth-child(odd){background:#ffd93d}
+.t-mafia{background:center 20%/cover no-repeat #1a0b0d}
+.t-mafia .ic{background:linear-gradient(0deg,rgba(9,8,7,.85),transparent 55%)}
+.t-mafia .ic::after{content:"M";position:absolute;left:0;right:0;bottom:8%;text-align:center;font:700 1.6rem/1 'Cormorant Garamond',Georgia,serif;color:#e6c47a;letter-spacing:.1em}
+
+/* ── Featured game ── */
+.feature{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,5vh,60px) clamp(16px,4vw,56px);max-width:min(760px,100%)}
+.logo{margin:0 0 14px;line-height:1}
+.logo-bingo{display:inline-block;background:#fff;border-radius:18px;overflow:hidden;transform:rotate(-3deg);box-shadow:0 10px 0 rgba(0,0,0,.3)}
+.logo-bingo b{display:block;background:#d62839;color:#fff;text-align:center;font-size:clamp(.85rem,1.4vw,1.1rem);padding:.45em 1em;letter-spacing:.02em}
+.logo-bingo i{display:block;font:700 clamp(3rem,7vw,6rem)/1 Caveat,cursive;font-style:normal;color:#14163a;padding:.08em .35em .18em}
+.logo-mafia{font:700 clamp(3.4rem,9vw,8rem)/.9 'Cormorant Garamond',Georgia,serif;letter-spacing:.16em;color:#e6c47a;text-shadow:0 4px 30px rgba(0,0,0,.8)}
+.logo-mafia small{display:block;font:600 clamp(.8rem,1.3vw,1rem)/1 Inter,sans-serif;letter-spacing:.5em;color:#f2e8d5;margin-top:14px;padding-left:.3em}
+.blurb{font-size:clamp(1rem,1.5vw,1.2rem);line-height:1.5;color:var(--muted);margin:10px 0 14px;max-width:36em;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
+.chip{font-size:.82rem;font-weight:600;border:1px solid var(--glass-line);background:var(--glass);backdrop-filter:blur(8px);border-radius:999px;padding:5px 12px}
+.actions{display:flex;gap:12px;flex-wrap:wrap}
+.btn{font:700 1.05rem/1 Inter,system-ui,sans-serif;border:1px solid var(--glass-line);background:var(--glass);backdrop-filter:blur(10px);color:var(--ink);border-radius:999px;padding:15px 26px;min-height:52px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:10px;transition:transform .12s,background .15s}
+.btn:hover{background:rgba(255,255,255,.2)}
+.btn.pri{background:#fff;color:#0b0b10;border-color:#fff}
+.btn.pri:hover{background:#e9e9ee}
+.btn:focus-visible{box-shadow:0 0 0 3px #07070b,0 0 0 6px var(--focus)}
+.btn:active{transform:scale(.97)}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+
+/* ── Bottom row: quick actions ── */
+.quick{position:relative;z-index:2;padding:0 clamp(16px,4vw,56px) max(22px,env(safe-area-inset-bottom))}
+.quick h2{font-size:.95rem;font-weight:600;margin:0 0 10px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;max-width:1100px}
+.qcard{display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:72px;border-radius:14px;border:1px solid var(--glass-line);background:var(--glass);backdrop-filter:blur(12px);color:var(--ink);text-align:left;font:inherit;cursor:pointer;text-decoration:none;transition:transform .15s,background .15s}
+.qcard:hover{background:rgba(255,255,255,.14);transform:translateY(-2px)}
+.qcard:focus-visible{box-shadow:0 0 0 3px var(--focus)}
+.qcard .qi{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.12)}
+.qcard svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+.qcard b{display:block;font-size:.98rem}
+.qcard small{display:block;color:var(--muted);font-size:.8rem;margin-top:2px}
+.hintkeys{position:relative;z-index:2;text-align:center;color:var(--muted);font-size:.78rem;padding:0 0 10px}
+@media (hover:none){.hintkeys{display:none}}
+
+/* Phones: art on top, text below */
+@media (max-width:700px){
+  .bg::after{background:linear-gradient(0deg,rgba(5,5,9,1) 0%,rgba(5,5,9,.9) 45%,rgba(5,5,9,.2) 75%,rgba(5,5,9,.5) 100%)}
+  .hero{background-position:center top}
+  .h-bingo .art{display:none}
+  .h-mafia .card{right:-12%;height:58%;top:14%;opacity:.55}
+  .status .tabs span{display:none}
+  .label{display:none}
+  .feature{justify-content:flex-start;padding-top:10vh}
+  .actions{flex-direction:column}
+  .actions .btn{justify-content:center;white-space:nowrap}
+  .cards{grid-template-columns:1fr 1fr}
+}
+dialog{border:1px solid var(--glass-line);border-radius:18px;background:#15151d;color:var(--ink);width:min(92vw,440px);padding:24px}
+dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(4px)}
+dialog h3{margin:0 0 12px;font-size:1.25rem}
+dialog ol{margin:0;padding-left:1.2em;display:grid;gap:8px;color:var(--muted);line-height:1.45}
+dialog ol b{color:var(--ink)}
+.code-in{width:100%;font:700 2rem/1 Inter,sans-serif;letter-spacing:.3em;text-align:center;text-transform:uppercase;padding:14px;border-radius:12px;border:2px solid var(--glass-line);background:#0b0b10;color:var(--ink);margin-top:8px}
+.code-in:focus{border-color:var(--accent)}
+.err{color:#ff6b6f;font-weight:600;min-height:1.3em;margin:8px 0}
 .rooms{display:grid;gap:8px;margin:6px 0 12px}
-.rooms a{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:inherit}
+.rooms a{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--glass-line);border-radius:12px;text-decoration:none;color:inherit}
+.rooms a:hover{background:rgba(255,255,255,.08)}
 .rooms small{color:var(--muted)}
-.row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
-.hintkeys{text-align:center;color:var(--muted);font-size:.8rem;padding-bottom:6px}
-@media (prefers-reduced-motion:reduce){.tile{transition:none}.tile[aria-current="true"]{animation:none}}
+.row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.row .btn{padding:12px 20px;min-height:46px;font-size:1rem}
+@media (prefers-reduced-motion:reduce){.hero,.tile,.btn,.qcard{transition:none}.hero{transform:none}}
 </style>
 </head>
 <body>
+<div class="bg" aria-hidden="true">
+  <div class="hero h-bingo" data-hero="bingo"><div class="confetti"></div><div class="art"><div class="tag"><b>Hello, we're playing</b><i>Find Someone Who…</i></div><div class="grid"><span class="x"></span><span></span><span class="x"></span><span></span><span class="x"></span><span></span><span class="x"></span><span></span><span class="x"></span></div></div></div>
+  <div class="hero h-mafia" data-hero="mafia"><div class="moon"></div><div class="card" style="background-image:url(/mafia/cards/godfather.jpg)"></div><div class="rain"></div></div>
+</div>
+
 <header class="status">
-  <div class="avatar" aria-hidden="true"><span>★</span></div>
-  <h1>Party Console</h1>
+  <nav class="tabs" aria-label="Sections"><b>Games</b><span>Party Console</span></nav>
   <span class="sp"></span>
+  <button class="ibtn" id="joinTop" aria-label="Join with a room code"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg></button>
+  <button class="ibtn" id="roomsTop" aria-label="Rooms you host on this device"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4zM8 7V4h8v3"/></svg></button>
   <span class="clock" id="clock"></span>
 </header>
 
-<main class="shelf-wrap">
-  <div class="label" id="label" aria-live="polite"></div>
+<div class="shelf-row">
   <div class="shelf" id="shelf" role="listbox" aria-label="Games" aria-orientation="horizontal">
-    <button class="tile t-bingo" role="option" data-game="bingo" aria-label="Human Bingo">
-      <div class="tag"><b>Hello, we're playing</b><i>Find Someone Who…</i></div>
-      <div class="grid"><span class="x"></span><span></span><span class="x"></span><span></span><span class="x"></span><span></span><span class="x"></span><span></span><span class="x"></span></div>
-      <span class="name">Human Bingo</span>
-    </button>
-    <button class="tile t-mafia" role="option" data-game="mafia" aria-label="Mafia">
-      <div class="moon"></div><div class="city"></div>
-      <svg viewBox="0 0 100 110" aria-hidden="true"><path d="M50 14c-9 0-15 3-17 12l-3 11c-5 1-11 3-11 6 0 4 16 6 31 6s31-2 31-6c0-3-6-5-11-6l-3-11c-2-9-8-12-17-12z"/><path d="M36 50c1 11 6 21 14 21s13-10 14-21z"/><path d="M8 110c2-22 15-33 30-37l12 13 12-13c15 4 28 15 30 37z"/></svg>
-      <div class="ttl">MAFIA</div>
-      <span class="name">Mafia</span>
-    </button>
-    <div class="tile soon" aria-hidden="true"><span class="name">More games<br>coming soon</span></div>
+    <button class="tile t-bingo" role="option" data-game="bingo" aria-label="Human Bingo"><span class="ic"><span class="tag"></span><span class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></button>
+    <button class="tile t-mafia" role="option" data-game="mafia" aria-label="Mafia" style="background-image:url(/mafia/cards/godfather.jpg)"><span class="ic"></span></button>
+    <div class="tile soon" aria-hidden="true" title="More games coming soon">+</div>
   </div>
-  <section class="detail" id="detail" aria-live="polite"></section>
-</main>
+  <div class="label" id="label" aria-live="polite"></div>
+</div>
 
-<nav class="dock" aria-label="Console">
-  <button class="round" id="joinBtn"><span><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg></span>Join with code</button>
-  <button class="round" id="roomsBtn"><span><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4zM8 7V4h8v3"/></svg></span>My rooms</button>
-  <button class="round" id="themeBtn"><span><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></span>Light / dark</button>
-</nav>
-<p class="hintkeys">← → choose · Enter host · J join</p>
+<main class="feature" id="feature" aria-live="polite"></main>
+
+<section class="quick" aria-label="Quick actions">
+  <h2>Get started</h2>
+  <div class="cards">
+    <button class="qcard" id="joinBtn"><span class="qi"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg></span><span><b>Join with code</b><small>Type the code on the big screen</small></span></button>
+    <button class="qcard" id="roomsBtn"><span class="qi"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4zM8 7V4h8v3"/></svg></span><span><b>My rooms</b><small id="roomsCount">Games you host here</small></span></button>
+    <button class="qcard" id="howBtn"><span class="qi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></span><span><b>How to play</b><small id="howSub">The rules in a minute</small></span></button>
+    <a class="qcard" id="hostCard" href="/mafia/new"><span class="qi"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span><b>Host on a big screen</b><small>Open on a laptop + TV</small></span></a>
+  </div>
+</section>
+<p class="hintkeys">← → choose a game · Enter host · J join</p>
 
 <dialog id="joinDlg">
   <h3>Join a room</h3>
-  <form id="jf"><label for="code" style="font-weight:600">Room code on the big screen</label>
+  <form id="jf"><label for="code" style="font-weight:600;color:var(--muted)">Room code on the big screen</label>
     <input id="code" class="code-in" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE">
     <p class="err" id="err" role="alert"></p>
     <div class="row"><button type="button" class="btn" id="jClose">Cancel</button><button class="btn pri">Join</button></div>
   </form>
 </dialog>
 <dialog id="roomsDlg"><h3>Rooms you host on this device</h3><div class="rooms" id="rooms"></div><div class="row"><button class="btn" id="rClose">Close</button></div></dialog>
+<dialog id="howDlg"><h3 id="howH"></h3><ol id="howList"></ol><div class="row"><button class="btn" id="hClose">Got it</button></div></dialog>
 
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const GAMES = {
-  bingo: { name: 'Human Bingo', blurb: '“Find Someone Who…” mingling bingo. Players fill squares with names and photos; the big screen shows winners and a live photo wall.', chips: ['Up to 600 players', '6 party themes', 'Big screen + photos', 'Printable cards'], host: '/host', hostLabel: 'Host Human Bingo' },
-  mafia: { name: 'Mafia', blurb: 'A cinematic social-deduction game. Roles live on each phone, the TV tells the story, and the Game Master runs it blind.', chips: ['4–40 players', 'Blind Game Master', 'TV story display', 'Classic rules'], host: '/mafia/new', hostLabel: 'Host Mafia' },
+  bingo: {
+    name: 'Human Bingo', accent: '#ffd93d',
+    logo: '<div class="logo logo-bingo"><b>Hello, we\'re playing</b><i>Human Bingo</i></div>',
+    blurb: '“Find Someone Who…” mingling bingo. Players fill squares with names and photos; the big screen shows winners and a live photo wall.',
+    chips: ['Up to 600 players', '6 party themes', 'Live photo wall', 'Printable cards'],
+    host: '/host', hostLabel: 'Host Human Bingo',
+    how: ['<b>Host</b> opens a room on a laptop and puts the big screen on a TV or projector.', '<b>Players</b> scan the QR code and get their own card on their phone.', '<b>Mingle</b> and find someone who matches each square. Add their name and a photo.', '<b>Complete a line</b> to call Bingo. The host checks the card and the big screen celebrates.'],
+  },
+  mafia: {
+    name: 'Mafia', accent: '#e6c47a',
+    logo: '<div class="logo logo-mafia">MAFIA<small>CIVILIANS VS. THE FAMILY</small></div>',
+    blurb: 'A cinematic social-deduction game. Every role lives on its owner\'s phone, the TV tells the story, and the Game Master runs the night.',
+    chips: ['5–40 players', '21 role cards', 'TV story display', 'Practice bots'],
+    host: '/mafia/new', hostLabel: 'Host Mafia',
+    how: ['<b>Everyone</b> joins on their phone and gets a secret role: Civilian, Mafia or independent.', '<b>At night</b> everyone taps something on their phone. The Mafia picks a victim; Civilians investigate, protect and block.', '<b>By day</b> the city talks, nominates suspects and votes someone out.', '<b>Civilians win</b> when the Mafia is gone. <b>The Mafia wins</b> when it matches the rest of the city.'],
+  },
 };
+// Real hero photos: drop /console/hero-<game>.jpg in place and it replaces the drawn art.
+document.querySelectorAll('[data-hero]').forEach((el) => {
+  const img = new Image();
+  img.onload = () => { el.style.backgroundImage = `url(${img.src})`; el.classList.add('photo'); };
+  img.src = `/console/hero-${el.dataset.hero}.jpg`;
+});
 const tiles = [...document.querySelectorAll('.tile[data-game]')];
 let idx = 0;
 try { idx = Math.max(0, tiles.findIndex((t) => t.dataset.game === localStorage.getItem('console:last'))); } catch (e) {}
+const ico = { play: '<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="none"/></svg>', qr: '<svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z"/></svg>' };
 function select(i, focus) {
   idx = (i + tiles.length) % tiles.length;
   tiles.forEach((t, j) => { t.setAttribute('aria-current', String(j === idx)); t.setAttribute('aria-selected', String(j === idx)); t.tabIndex = j === idx ? 0 : -1; });
-  const g = GAMES[tiles[idx].dataset.game];
+  const key = tiles[idx].dataset.game, g = GAMES[key];
+  document.querySelectorAll('[data-hero]').forEach((h) => h.classList.toggle('on', h.dataset.hero === key));
   $('#label').textContent = g.name;
-  $('#detail').innerHTML = `<div><h2>${esc(g.name)}</h2><p>${esc(g.blurb)}</p><div class="meta">${g.chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div></div><div class="actions"><a class="btn pri" href="${g.host}">${esc(g.hostLabel)}</a><button class="btn" onclick="openJoin()">Join with code</button></div>`;
+  $('#feature').innerHTML = `${g.logo}<h1 class="sr" style="position:absolute;left:-9999px">${esc(g.name)}</h1><p class="blurb">${esc(g.blurb)}</p><div class="chips">${g.chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div><div class="actions"><a class="btn pri" href="${g.host}">${ico.play}${esc(g.hostLabel)}</a><button class="btn" id="joinHere">${ico.qr}Join with code</button></div>`;
+  $('#joinHere').onclick = openJoin;
+  $('#howSub').textContent = `${g.name} in a minute`;
+  $('#hostCard').href = g.host;
   tiles[idx].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   if (focus) tiles[idx].focus();
-  try { localStorage.setItem('console:last', tiles[idx].dataset.game); } catch (e) {}
+  try { localStorage.setItem('console:last', key); } catch (e) {}
 }
 tiles.forEach((t, i) => t.addEventListener('click', () => { if (idx === i) location.href = GAMES[t.dataset.game].host; else select(i, true); }));
 document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return;
   if (e.key === 'ArrowRight') { e.preventDefault(); select(idx + 1, true); }
   if (e.key === 'ArrowLeft') { e.preventDefault(); select(idx - 1, true); }
+  if (e.key === 'ArrowDown' && document.activeElement && document.activeElement.classList.contains('tile')) { e.preventDefault(); $('#feature .btn.pri').focus(); }
+  if (e.key === 'ArrowUp' && document.activeElement && document.activeElement.closest('#feature')) { e.preventDefault(); tiles[idx].focus(); }
   if (e.key === 'Enter' && document.activeElement && document.activeElement.classList.contains('tile')) { e.preventDefault(); location.href = GAMES[tiles[idx].dataset.game].host; }
   if (e.key === 'j' || e.key === 'J') { e.preventDefault(); openJoin(); }
 });
@@ -176,7 +265,7 @@ tickClock(); setInterval(tickClock, 10000);
 // Join: one box for every game — the server says which game a code belongs to.
 const code = $('#code');
 function openJoin() { $('#err').textContent = ''; $('#joinDlg').showModal(); code.focus(); }
-$('#joinBtn').onclick = openJoin;
+$('#joinBtn').onclick = openJoin; $('#joinTop').onclick = openJoin;
 $('#jClose').onclick = () => $('#joinDlg').close();
 code.addEventListener('input', () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
 $('#jf').addEventListener('submit', async (e) => {
@@ -194,19 +283,17 @@ function rooms() {
   try { JSON.parse(localStorage.getItem('mf:rooms') || '[]').forEach((r) => out.push({ href: `/room/${r.code}/host#k=${r.key}`, code: r.code, title: r.title || 'Room', game: 'Mafia' })); } catch (e) {}
   return out;
 }
-$('#roomsBtn').onclick = () => {
+const nRooms = rooms().length;
+if (nRooms) $('#roomsCount').textContent = `${nRooms} room${nRooms === 1 ? '' : 's'} on this device`;
+const openRooms = () => {
   const list = rooms();
   $('#rooms').innerHTML = list.length ? list.slice(0, 16).map((r) => `<a href="${esc(r.href)}"><span><b>${esc(r.code)}</b> · ${esc(r.title)}</span><small>${esc(r.game)}</small></a>`).join('') : '<p style="color:var(--muted)">No rooms yet. Host a game to see it here.</p>';
   $('#roomsDlg').showModal();
 };
+$('#roomsBtn').onclick = openRooms; $('#roomsTop').onclick = openRooms;
 $('#rClose').onclick = () => $('#roomsDlg').close();
-// Theme toggle
-try { const t = localStorage.getItem('console:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
-$('#themeBtn').onclick = () => {
-  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  document.documentElement.dataset.theme = dark ? 'light' : 'dark';
-  try { localStorage.setItem('console:theme', document.documentElement.dataset.theme); } catch (e) {}
-};
+$('#howBtn').onclick = () => { const g = GAMES[tiles[idx].dataset.game]; $('#howH').textContent = `How to play ${g.name}`; $('#howList').innerHTML = g.how.map((x) => `<li>${x}</li>`).join(''); $('#howDlg').showModal(); };
+$('#hClose').onclick = () => $('#howDlg').close();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 </script>
 </body>
