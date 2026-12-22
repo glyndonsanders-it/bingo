@@ -17,7 +17,7 @@
       mode: ($$('input[name=mode]').find((r) => r.checked) || {}).value,
       config: {
         city: $('#city').value, preset: $('#preset').value,
-        custom: Object.fromEntries($$('#customRoles input').map((i) => [i.dataset.role, +i.value || 0])),
+        custom: Object.fromEntries($$('#customRoles input').map((i) => [i.dataset.role, i.type === 'checkbox' ? (i.checked ? 1 : 0) : +i.value || 0])),
         gangName: $('#gang').value === '__custom' ? ($('#gangCustom').value.trim() || 'Mafia') : $('#gang').value,
         revealMode: $('#reveal').value, tieRule: $('#tie').value, nominationThreshold: +$('#thr').value, tallyDisplay: $('#tally').value,
         allowAbstain: $('#abst').checked, detectiveFirstNight: $('#detN1').checked, nurseSelf: $('#nSelf').checked, nurseRepeat: $('#nRep').checked,
@@ -29,7 +29,7 @@
     const c = s.config;
     $('#title').value = s.title; $('#city').value = c.city; $('#preset').value = c.preset;
     $$('input[name=mode]').forEach((r) => { r.checked = r.value === s.mode; });
-    $$('#customRoles input').forEach((i) => { i.value = c.custom[i.dataset.role] || 0; });
+    $$('#customRoles input').forEach((i) => { if (i.type === 'checkbox') i.checked = !!c.custom[i.dataset.role]; else i.value = c.custom[i.dataset.role] || 0; });
     if (GANG_NAMES.includes(c.gangName)) { $('#gang').value = c.gangName; $('#gangCustom').hidden = true; } else { $('#gang').value = '__custom'; $('#gangCustom').hidden = false; $('#gangCustom').value = c.gangName; }
     $('#reveal').value = c.revealMode; $('#tie').value = c.tieRule; $('#thr').value = c.nominationThreshold; $('#tally').value = c.tallyDisplay;
     $('#abst').checked = c.allowAbstain; $('#detN1').checked = c.detectiveFirstNight; $('#nSelf').checked = c.nurseSelf; $('#nRep').checked = c.nurseRepeat;
@@ -42,23 +42,47 @@
     const v = PRESETS[$('#preset').value] || {};
     $('#presetBlurb').textContent = v.blurb || '';
     $('#customBox').hidden = $('#preset').value !== 'custom';
+    checkDeck();
+  }
+  // Live deck check: the server runs the same validation it uses when the game starts.
+  let deckT, deckN = 0;
+  function checkDeck() {
+    clearTimeout(deckT);
+    deckT = setTimeout(async () => {
+      const n = S && S.phase === 'LOBBY' && S.players.length ? S.players.length : +$('#planN').value || 0;
+      const seq = ++deckN;
+      const r = await fetch('/api/mafia/deck', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ players: n, config: readForm().config }) }).then((x) => x.json()).catch(() => null);
+      if (!r || seq !== deckN) return;
+      const nm = (id) => (ROLES.find((x) => x.id === id) || { name: id }).name;
+      const fac = (f) => Object.entries(r.counts).filter(([id]) => (ROLES.find((x) => x.id === id) || {}).faction === f).reduce((a, [, k]) => a + k, 0);
+      const sides = r.hidden ? '' : ['town', 'mafia', 'yakuza', 'neutral'].filter((f) => fac(f)).map((f) => `<span class="side f-${f}">${esc(factionLabel(f))} <b>${fac(f)}</b></span>`).join('');
+      const list = r.hidden ? 'Secret (Mystery)' : Object.entries(r.counts).filter(([, k]) => k).map(([id, k]) => `${k > 1 ? k + '× ' : ''}${esc(nm(id))}`).join(' · ');
+      $('#deckCheck').className = 'deckcheck ' + (r.errors.length ? 'bad' : r.warnings.length ? 'warn' : 'ok');
+      $('#deckCheck').innerHTML = `<div class="dk-head"><b>${r.errors.length ? '✕ This deck can’t start' : r.warnings.length ? '! Playable, with notes' : '✓ Deck is valid'}</b><span class="muted small">for ${r.players} player${r.players === 1 ? '' : 's'}</span></div>${sides ? `<div class="sides">${sides}</div>` : ''}<p class="small" style="margin:6px 0 0">${list}</p>${[...r.errors.map((e) => `<li class="e">${esc(e)}</li>`), ...r.warnings.map((e) => `<li>${esc(e)}</li>`)].length ? `<ul>${[...r.errors.map((e) => `<li class="e">${esc(e)}</li>`), ...r.warnings.map((e) => `<li>${esc(e)}</li>`)].join('')}</ul>` : ''}`;
+      $('#createBtn').disabled = !S && r.errors.length > 0 && r.players >= 5;
+    }, 150);
   }
   function gangUI() {
     $('#gangCustom').hidden = $('#gang').value !== '__custom';
     setGang($('#gang').value === '__custom' ? ($('#gangCustom').value.trim() || 'Mafia') : $('#gang').value);
     $('#roleGuide').innerHTML = guideHTML(ROLES);
-    $$('#customRoles h4').forEach((x) => { x.textContent = factionLabel(x.dataset.f); });
   }
   const catalogReady = fetch('/api/mafia/catalog').then((r) => r.json()).then((c) => {
     PRESETS = c.presets; ROLES = c.roles; GANG_NAMES = c.gangNames;
     $('#preset').innerHTML = Object.entries(PRESETS).map(([k, v]) => `<option value="${k}">${esc(v.label)}${v.min ? ` (${v.min}–${v.max} players)` : ''}</option>`).join('');
     $('#preset').value = 'standard';
     $('#gang').innerHTML = GANG_NAMES.map((g) => `<option>${esc(g)}</option>`).join('') + '<option value="__custom">Your own name…</option>';
-    const groups = ['town', 'mafia', 'yakuza', 'neutral'];
-    $('#customRoles').innerHTML = groups.map((f) => `<h4 data-f="${f}">${esc(factionLabel(f))}</h4><div class="counts">${ROLES.filter((r) => r.faction === f && r.id !== 'bystander').map((r) => `<label>${esc(r.name)} <input type="number" min="0" max="20" value="${{ mafioso: 2, detective: 1, nurse: 1 }[r.id] || 0}" data-role="${r.id}"></label>`).join('')}</div>`).join('');
+    // Role picker grouped like the cards: Civilian leaders, specialists; Mafia mobsters, thugs; rival gang; independents.
+    const groups = [['town', 'Leader', 'Civilian leaders'], ['town', 'Specialist', 'Civilian specialists'], ['mafia', 'Mobster', 'Mobsters'], ['mafia', 'Thug', 'Thugs'], ['yakuza', null, 'Rival gang'], ['neutral', null, 'Independents']];
+    const start = { godfather: 1, thug: 1, detective: 1, nurse: 1 };
+    $('#customRoles').innerHTML = groups.map(([f, cat, label]) => `<h4 data-f="${f}" class="f-${f}">${esc(label)}</h4><div class="picks">${ROLES.filter((r) => r.faction === f && (!cat || r.category === cat)).map((r) => r.multi
+      ? `<label class="pick f-${f}">${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : ''}<span><b>${esc(r.name)}</b><small>${esc(r.summary)}</small></span><input type="number" min="0" max="20" value="${start[r.id] || 0}" data-role="${r.id}" aria-label="How many ${esc(r.name)}s"></label>`
+      : `<label class="pick f-${f}">${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : ''}<span><b>${esc(r.name)}</b><small>${esc(r.summary)}</small></span><input type="checkbox" data-role="${r.id}" ${start[r.id] ? 'checked' : ''} aria-label="Use the ${esc(r.name)}"></label>`).join('')}</div>`).join('');
+    $('#customRoles').addEventListener('input', checkDeck);
     presetUI(); gangUI();
   }).catch(() => { $('#serr').textContent = 'Could not load the role list. Reload the page.'; });
   $('#preset').addEventListener('change', presetUI);
+  $('#planN').addEventListener('input', checkDeck);
   $('#gang').addEventListener('change', gangUI);
   $('#gangCustom').addEventListener('input', gangUI);
   $('#code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
@@ -148,6 +172,10 @@
     $('#plCount').textContent = `(${s.check.alive}/${s.players.length} alive)`;
     const R = s.roles;
     $('#roleBar').hidden = !R;
+    // Night sequence and the last night's resolution (only for a Game Master who isn't playing)
+    const plan = showRoles && s.nightPlan, rep = showRoles && s.nightReports && s.nightReports.at(-1);
+    $('#nightBox').innerHTML = (plan ? `<div class="card nightplan"><p class="eyebrow">Night ${s.round} · resolution order</p><ol>${plan.map((r) => `<li class="${r.done ? 'done' : ''} f-${esc(r.faction)}"><span class="rl">${esc(r.role)}</span><span class="who">${esc(r.player)}</span><span class="what">${esc(r.action)}${r.choice ? `: <b>${esc(r.choice)}</b>` : ' <i>…choosing</i>'}</span></li>`).join('')}</ol><small class="muted">Everything resolves at once when you wake the city: blocks and jail first, then protection and investigations, then attacks.</small></div>` : '')
+      + (rep && s.phase !== 'NIGHT' && s.phase !== 'LOBBY' && rep.round === s.round ? `<details class="card nightplan" open><summary class="eyebrow">What happened on night ${rep.round}</summary><ol>${rep.lines.map((l) => `<li>${l.actor ? `<span class="rl">${esc(l.role)}</span><span class="who">${esc(l.actor)}</span>` : '<span class="rl">Result</span><span class="who"></span>'}<span class="what">${esc(l.text)}</span></li>`).join('')}</ol></details>` : '');
     if (R) { $('#roleToggle').textContent = showRoles ? 'Hide roles' : 'Show roles'; $('#roleToggle').setAttribute('aria-pressed', String(showRoles)); }
     $('#plist').innerHTML = s.players.map((p) => {
       let st = p.online ? 'online' : 'offline';
@@ -167,7 +195,7 @@
     if (s.phase === 'LOBBY') {
       const d = s.deckPreview;
       const nm = (id) => (s.guide.find((r) => r.id === id) || { name: id }).name;
-      const deck = d && d.hidden ? 'secret (Mystery)' : d ? Object.entries(d.counts).filter(([, k]) => k).map(([id, k]) => `${k} ${k > 1 ? (id === 'mafioso' ? 'Mafiosi' : nm(id) + 's') : nm(id)}`).join(' · ') : '';
+      const deck = d && d.hidden ? 'secret (Mystery)' : d ? Object.entries(d.counts).filter(([, k]) => k).map(([id, k]) => `${k} ${k > 1 ? nm(id) + 's' : nm(id)}`).join(' · ') : '';
       const bots = s.players.filter((p) => p.bot).length;
       const hint = s.mode === 'host_player' ? '<p class="small">Playing too? Join on <b>your phone</b> with this code. Your role stays on your phone; this dashboard never shows it.</p>' : s.mode === 'moderator_only' ? '<p class="small">You are not playing, so once roles are dealt this dashboard shows <b>everyone\'s role</b>. Keep this screen to yourself.</p>' : s.mode === 'organizer_only' ? '<p class="small">When the room is set up, use <b>More controls → Hand off control</b> to give the Game Master link to someone else. Your link then stops working.</p>' : '';
       $('#lobbyBox').innerHTML = `<div class="card lobby"><img src="/qr/${s.code}.svg" alt="QR code to join room ${esc(s.code)}"><div><p class="eyebrow">Players join at</p><div class="code num">${esc(s.code)}</div><p class="muted small">${esc(location.host)}/join/${esc(s.code)}</p><p class="deck">Deck for ${s.players.length}: <b>${esc(deck || '—')}</b></p>${hint}<p class="botrow"><button class="btn ghost" id="addBots" ${bots >= 15 ? 'disabled' : ''}>Add 5 practice bots</button><small class="muted">Testing alone? Bots join, act and vote by themselves. ${bots ? `${bots} in the room.` : ''}</small></p></div></div>`;

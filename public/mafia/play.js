@@ -13,7 +13,7 @@
   let pendingPhoto = null; // chosen on the join form, sent once the seat exists
   const socket = io('/mafia');
   connBanner(socket);
-  let S = null, tab = 'action', lastPhase = '', lastHist = 0, picked = null, pickedPart = null;
+  let S = null, tab = 'action', lastPhase = '', lastHist = 0, picked = null, pickedPart = null, picked2 = null, mode = null;
 
   // ── Join / resume ──
   function showJoin(msg) {
@@ -100,7 +100,7 @@
       announce(`${PHASE_LABEL[s.phase]}: ${s.narration.title}`);
       if (s.phase === 'INTRO' && !s.me.seenRole) setTab('role');
       else if (lastPhase) setTab('action');
-      lastPhase = s.phase; picked = null; pickedPart = null;
+      lastPhase = s.phase; picked = null; pickedPart = null; picked2 = null; mode = null;
       if (navigator.vibrate && ['NIGHT', 'VOTING', 'NOMINATION'].includes(s.phase) && s.me.alive) navigator.vibrate(120);
     }
     $('#chap').textContent = s.phase === 'NIGHT' ? `Night ${s.round}` : s.round ? `Day ${s.round}` : s.title;
@@ -183,38 +183,50 @@
 
   function nightHTML(s) {
     const n = s.me.night;
-    if (!n) return state('wait', '☾', 'Night', 'Keep your eyes closed.');
+    if (!n) return state('wait', '☾', 'Night', 'Wait for the morning.');
     let h = '';
     const k = n.kill, a = n.ability;
     const fam = s.me.role && s.me.role.faction === 'yakuza' ? 'clan' : 'family';
     if (k) {
       const team = k.teamPicks.map((t) => `${esc(t.name)}: ${t.pick ? esc(P(t.pick).name) : '…'}`).join(' · ');
       if (!k.allowed) {
-        h += state('ok', '☾', `The ${fam} meets`, 'No kill on the first night. Silently find your teammates in the room.') +
+        h += state('ok', '☾', `The ${fam} meets`, 'No kill on the first night. Take note of who your teammates are, without giving them away.') +
           teamHTML(s.me, fam);
       } else if (k.decided) {
-        h += state('ok', '🔒', `Target: ${P(k.decided).name}`, k.hasLeader ? 'Your boss has made the final call.' : `Your ${fam} agreed. The choice is locked.`);
+        h += state('ok', '🔒', `Target: ${P(k.decided).name}`, `Your ${fam} has decided. The choice is locked.`);
       } else {
-        const rule = k.isLeader ? 'You lead: your pick is final for everyone.' : k.hasLeader ? 'Your boss (one of you, secretly) makes the final call. Suggest a target.' : 'Every living member must pick the same person. If you disagree, nobody is attacked.';
-        h += state('wait', '☾', 'Choose your target', rule);
+        const rule = (k.weight > 1 ? 'Your pick counts twice. ' : k.hasLeader ? 'The Godfather’s pick counts twice. ' : '') + 'A name wins with a majority of the family. If everyone has picked and it is a tie, nobody is attacked. You can change your pick until it is decided.';
+        h += k.stuck ? state('wait', '⚖', 'It’s a tie', 'Everyone has picked, but no name has a majority. Someone has to change their pick, or nobody is attacked.') : state('wait', '☾', 'Choose your victim', rule);
         if (team) h += `<div class="team">${fam === 'clan' ? 'Clan' : 'Family'} picks: ${team}</div>`;
         h += targetGrid(k.targets, { selected: pickedPart === 'kill' ? picked : k.pick, part: 'kill' });
         h += `<button class="btn red big block" data-submit="kill" ${pickedPart === 'kill' && picked !== k.pick ? '' : 'disabled'}>${k.pick && pickedPart !== 'kill' ? `Waiting for your ${fam}…` : 'Mark ' + (pickedPart === 'kill' ? esc(P(picked).name) : 'a target')}</button>`;
       }
     }
-    if (!k && s.me.team && s.round === 1) h += state('ok', '☾', 'You work with the Mafia', 'Silently find your allies in the room. They know you too, and they can’t target you.') + teamHTML(s.me, 'family');
-    if (a && (a.targets.length || a.done)) {
+    if (!k && s.me.team && s.round === 1) h += state('ok', '☾', 'You work with the Mafia', 'Take note of your allies. They know you too, and they can’t target you.') + teamHTML(s.me, 'family');
+    if (a) {
       if (k && k.allowed) h += '<div class="sep"></div>';
-      if (a.done) h += state('ok', '🔒', a.pick === 'skip' ? 'You held back tonight' : a.pick ? `${a.verb}: ${P(a.pick).name}` : 'Resting', 'Locked for tonight. Keep your eyes closed.');
-      else {
-        h += state('wait', '☾', a.title, a.help + (a.usesLeft != null ? ` (${a.usesLeft} use${a.usesLeft === 1 ? '' : 's'} left)` : ''));
-        h += targetGrid(a.targets, { selected: pickedPart === 'ability' ? picked : null, part: 'ability' });
-        h += `<button class="btn gold big block" data-submit="ability" ${pickedPart === 'ability' ? '' : 'disabled'}>${esc(a.verb)}${pickedPart === 'ability' ? ' ' + esc(P(picked).name) : ''}</button>`;
-        if (a.optional) h += '<button class="btn ghost block" id="skip" style="margin-top:10px">Not tonight</button>';
+      const m = a.modes.find((x) => x.mode === mode) || a.modes.find((x) => x.targets.length) || a.modes[0];
+      const any = a.modes.some((x) => x.targets.length);
+      if (a.done) {
+        const who = a.pick && a.pick !== 'skip' ? P(a.pick).name + (a.pick2nd ? ` and ${P(a.pick2nd).name}` : '') : '';
+        h += state('ok', '🔒', a.pick === 'skip' ? 'You held back tonight' : who ? `${a.used.verb}: ${who}` : 'Resting', 'Locked for tonight. Results appear in History in the morning.');
+      } else if (!any) {
+        if (!(k && k.allowed)) {
+          h += state('wait', '☾', 'Nothing to do tonight', 'Your power is not available tonight.');
+          h += '<button class="btn gold big block" id="sleep">Ready for morning</button>';
+        }
+      } else {
+        if (a.modes.length > 1) h += `<div class="modes" role="radiogroup" aria-label="Choose your action">${a.modes.map((x) => `<button role="radio" aria-checked="${x === m}" data-mode="${x.mode}" ${x.targets.length ? '' : 'disabled'}>${esc(x.verb)}${x.usesLeft != null ? `<small>${x.usesLeft ? `${x.usesLeft} left` : 'used'}${!x.targets.length && x.usesLeft ? ' · not yet' : ''}</small>` : ''}</button>`).join('')}</div>`;
+        h += state('wait', '☾', m.title, m.help + (m.usesLeft != null ? ` (${m.usesLeft} use${m.usesLeft === 1 ? '' : 's'} left)` : ''));
+        h += targetGrid(m.targets, { selected: pickedPart === 'ability' ? picked : null, part: 'ability' });
+        const p1 = pickedPart === 'ability' ? picked : null;
+        if (m.pick2 && p1) {
+          h += `<p class="eyebrow" style="margin:14px 0 6px">${esc(m.pick2)}</p>` + targetGrid(m.second[p1] || [], { selected: picked2, part: 'second' });
+        }
+        const ready = p1 && (!m.pick2 || picked2);
+        h += `<button class="btn ${m.kind === 'shoot' ? 'red' : 'gold'} big block" data-submit="ability" ${ready ? '' : 'disabled'}>${esc(m.verb)}${p1 ? ' ' + esc(P(p1).name) : ''}${m.pick2 && picked2 ? ' & ' + esc(P(picked2).name) : ''}</button>`;
+        if (a.canSkip) h += '<button class="btn ghost block" id="skip" style="margin-top:10px">Not tonight</button>';
       }
-    } else if (a && !(k && k.allowed)) {
-      h += n.done ? state('ok', '☾', 'Resting', 'Keep your eyes closed.') : state('wait', '☾', 'Nothing to do tonight', a.kind === 'autopsy' ? 'Nobody has been eliminated yet.' : 'Rest. Your power is not available tonight.');
-      if (!n.done) h += '<button class="btn gold big block" id="sleep">Sleep</button>';
     }
     if (n.sleep && !n.done && !(a)) h += '<button class="btn gold big block" id="sleep">Ready for morning</button>';
     if (n.done && !(k && k.allowed && !k.decided)) h += '<p class="muted small" style="text-align:center">You are done for tonight.</p>';
@@ -223,7 +235,12 @@
 
   function wireAction(s) {
     const box = $('#action');
-    box.querySelectorAll('.tgt:not(:disabled)').forEach((b) => b.addEventListener('click', () => { picked = b.dataset.id; pickedPart = b.dataset.part || null; renderAction(S); }));
+    box.querySelectorAll('.tgt:not(:disabled)').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.part === 'second') picked2 = b.dataset.id;
+      else { picked = b.dataset.id; pickedPart = b.dataset.part || null; picked2 = null; }
+      renderAction(S);
+    }));
+    box.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; picked = pickedPart = picked2 = null; renderAction(S); }));
     const go = box.querySelector('[data-go]');
     if (go) go.onclick = () => setTab(go.dataset.go);
     const rb = $('#readyBtn');
@@ -237,10 +254,13 @@
       const name = P(picked).name;
       const kill = pickedPart === 'kill';
       const k = s.me.night.kill;
-      const ok = await confirmBox(kill ? `Mark ${name}?` : `${s.me.night.ability.verb} ${name}?`, kill ? (k.isLeader ? 'Your pick is the kill.' : 'Your teammates see your pick. You can change it until it locks.') : 'You can’t change this tonight.');
+      const a = s.me.night.ability;
+      const m = a && ((a.modes.find((x) => x.mode === mode)) || a.modes.find((x) => x.targets.length) || a.modes[0]);
+      const both = !kill && m && m.pick2 && picked2 ? `${name} and ${P(picked2).name}` : name;
+      const ok = await confirmBox(kill ? `Mark ${name}?` : `${m.verb} ${both}?`, kill ? (k.weight > 1 ? 'Your pick counts twice. Your teammates see it. You can change it until the family decides.' : 'Your teammates see your pick. You can change it until the family decides.') : 'You can’t change this tonight.');
       if (!ok) return;
-      const r = await call(socket, 'player:night', { target: picked, part: pickedPart }, btn);
-      if (!r.ok) toast(r.error, true); else { toast('Submitted.'); picked = pickedPart = null; renderAction(S); }
+      const r = await call(socket, 'player:night', { target: picked, part: pickedPart, mode: m && !kill ? m.mode : undefined, target2: kill ? undefined : picked2 || undefined }, btn);
+      if (!r.ok) toast(r.error, true); else { toast('Submitted.'); picked = pickedPart = picked2 = null; renderAction(S); }
     }; });
     const sub = $('#submit');
     if (sub) sub.onclick = async () => {

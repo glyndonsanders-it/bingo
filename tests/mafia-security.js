@@ -14,7 +14,7 @@ const ok = (name) => { passed++; console.log('  ✓ ' + name); };
 
 (async () => {
   const mk = async (body) => (await fetch(BASE + '/api/mafia/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
-  const room = await mk({ title: 'Security', mode: 'host_player', config: { preset: 'custom', custom: { mafioso: 2, detective: 1, nurse: 1 } } });
+  const room = await mk({ title: 'Security', mode: 'host_player', config: { preset: 'custom', custom: { thug: 2, detective: 1, nurse: 1 } } });
   const otherRoom = await mk({ title: 'Other room' });
   const jx0 = await emit(await conn(), 'player:join', { code: otherRoom.code, name: 'Outsider' });
 
@@ -65,12 +65,12 @@ const ok = (name) => { passed++; console.log('  ✓ ' + name); };
     const others = p.last.players.filter((x) => x.id !== p.id);
     assert.ok(others.every((o) => o.revealed === null), 'no one else revealed');
   }
-  const mafia = players.filter((p) => roleOf[p.id] === 'mafioso');
+  const mafia = players.filter((p) => roleOf[p.id] === 'thug');
   const det = players.find((p) => roleOf[p.id] === 'detective');
   const nurse = players.find((p) => roleOf[p.id] === 'nurse');
   for (const p of players) {
     const team = p.last.me.team;
-    if (roleOf[p.id] === 'mafioso') assert.deepEqual(team.map((t) => t.id), mafia.filter((m) => m !== p).map((m) => m.id));
+    if (roleOf[p.id] === 'thug') assert.deepEqual(team.map((t) => t.id), mafia.filter((m) => m !== p).map((m) => m.id));
     else assert.equal(team, null);
   }
   ok('player A receives only their own role; only Mafia see Mafia teammates');
@@ -78,7 +78,7 @@ const ok = (name) => { passed++; console.log('  ✓ ' + name); };
   // Host + display never received role assignments
   const noSecrets = (arr, who) => arr.forEach((j) => {
     const o = JSON.parse(j);
-    for (const k of ['roles', 'acted']) { assert.ok(o[k] == null, `${who} got ${k}`); delete o[k]; }
+    for (const k of ['roles', 'acted', 'nightPlan', 'nightReports']) { assert.ok(o[k] == null, `${who} got ${k}`); delete o[k]; }
     delete o.deck; delete o.guide; delete o.gangNames; delete o.catalog; delete o.presets; delete o.config; delete o.deckPreview;
     if (o.log) o.log = o.log.filter((l) => !l.text.startsWith('Roles are dealt'));
     const s = JSON.stringify(o);

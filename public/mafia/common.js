@@ -82,7 +82,7 @@
   // The Mafia's display name is configurable per game; renders call setGang(state.rules.gangName).
   let gang = 'Mafia';
   const setGang = (g) => { if (g) gang = g; };
-  const factionLabel = (f) => (f === 'mafia' ? gang : f === 'yakuza' ? 'Yakuza' : f === 'town' ? 'Town' : f === 'neutral' ? 'Independents' : 'Unknown');
+  const factionLabel = (f) => (f === 'mafia' ? gang : f === 'yakuza' ? 'Yakuza' : f === 'town' ? 'Civilians' : f === 'neutral' ? 'Independents' : 'Unknown');
   const isCriminal = (f) => f === 'mafia' || f === 'yakuza';
   // Role guide: every role in this game (every role in the catalog in Mystery mode), grouped by side, with card art.
   function guideHTML(list, { mystery, mine } = {}) {

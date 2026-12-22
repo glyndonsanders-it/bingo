@@ -37,8 +37,10 @@
     </section>
     <section class="card">
       <h3>Roles</h3>
-      <div class="field"><label for="preset">Preset</label><select id="preset"></select><small class="muted" id="presetBlurb"></small></div>
-      <div id="customBox" hidden><div id="customRoles" class="rolecounts"></div><small class="muted">Bystanders fill the remaining seats.</small></div>
+      <div class="field"><label for="preset">Game mode</label><select id="preset"></select><small class="muted" id="presetBlurb"></small></div>
+      <div class="field"><label for="planN">Players expected</label><input type="number" id="planN" min="1" max="40" value="10"><small class="muted">Used to check the deck before people join. In the lobby, the real number of players is used.</small></div>
+      <div id="customBox" hidden><p class="muted small">Tick the roles you want. Thugs, Yakuza and Bystanders can appear more than once; every other card is unique. Bystanders fill the remaining seats.</p><div id="customRoles" class="rolecounts"></div></div>
+      <div id="deckCheck" class="deckcheck" aria-live="polite"></div>
       <div class="field"><label for="gang">Name of the criminal family</label>
         <select id="gang"></select>
         <input id="gangCustom" maxlength="24" placeholder="Your own name, e.g. The Westside Crew" hidden style="margin-top:8px">
@@ -89,6 +91,7 @@
         </div>
       </div>
       <div id="lobbyBox"></div>
+      <div id="nightBox"></div>
       <div class="warns" id="warns" role="alert"></div>
       <div class="controls">
         <button class="btn gold big" id="nextBtn"></button>

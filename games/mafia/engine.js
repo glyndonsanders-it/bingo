@@ -10,7 +10,7 @@
 // Rounds repeat NIGHT → DAWN → DISCUSSION → NOMINATION → VOTING → ELIMINATION → NIGHT … until a side wins.
 
 const crypto = require('crypto');
-const { ROLES, RULESETS, CURRENT_RULESET, PRESETS, GANGS, CRIMINAL, GANG_NAMES } = require('./catalog');
+const { ROLES, RULESETS, CURRENT_RULESET, PRESETS, GANGS, CRIMINAL, GANG_NAMES, MULTI, MODE_ROLES } = require('./catalog');
 
 const PHASES = ['LOBBY', 'INTRO', 'NIGHT', 'DAWN', 'DISCUSSION', 'NOMINATION', 'VOTING', 'ELIMINATION', 'GAME_OVER'];
 const TIMED = { NIGHT: 'nightSec', DISCUSSION: 'discussionSec', NOMINATION: 'nominationSec', VOTING: 'votingSec' };
@@ -31,7 +31,7 @@ function shuffle(a) {
 // ───────────────────────── Configuration ─────────────────────────
 const DEFAULT_CONFIG = {
   preset: 'standard',
-  custom: { mafioso: 2, detective: 1, nurse: 1 },
+  custom: { godfather: 1, thug: 1, detective: 1, nurse: 1 },
   gangName: 'Mafia',
   discussionSec: 300, nominationSec: 90, votingSec: 60, nightSec: 0,
   revealMode: 'full',            // full | faction | none   (what an elimination reveals)
@@ -78,13 +78,13 @@ function countOf(expr, n) {
 function mysteryDeck(n) {
   const counts = { godfather: 1 };
   const add = (id) => { counts[id] = (counts[id] || 0) + 1; };
-  const mafiaPool = shuffle(['vixen', 'snitch', 'thug']);
-  const crim = Math.max(1, Math.floor(n / 4));
-  for (let i = 1; i < crim; i++) add(mafiaPool.length && crypto.randomInt(2) ? mafiaPool.pop() : 'mafioso');
-  const indies = shuffle(['psycho', 'thief', 'hypnotist', 'impostor', 'femme_fatale', 'loner']);
-  for (let i = 0, k = Math.floor(n / 8); i < k; i++) if (crypto.randomInt(3)) add(indies.pop());
-  const townPool = shuffle(['detective', 'nurse', 'jailer', 'sheriff', 'priest', 'judge', 'bodyguard', 'journalist', 'lawyer']);
-  for (const r of townPool.slice(0, Math.max(2, Math.floor((n - crim) / 2)))) add(r);
+  const mobsters = shuffle(['thief', 'snitch', 'lawyer', 'impostor']);
+  const crim = Math.max(2, Math.floor(n / 4));
+  for (let i = 1; i < crim; i++) add(mobsters.length && crypto.randomInt(2) ? mobsters.pop() : 'thug');
+  const indies = shuffle(['psycho', 'femme_fatale', 'loner']);
+  for (let i = 0, k = Math.floor(n / 10); i < k; i++) if (crypto.randomInt(3)) add(indies.pop());
+  const town = shuffle(['jailer', 'priest', 'judge', 'sheriff', 'nurse', 'bodyguard', 'vixen', 'hypnotist', 'journalist']);
+  for (const r of ['detective', ...town.slice(0, Math.max(1, Math.floor((n - crim) / 2) - 1))]) add(r);
   return counts;
 }
 
@@ -117,17 +117,21 @@ function buildDeck(config, n) {
   if (special > n) errors.push(`The deck has ${special} special roles but only ${n} players.`);
   if (p.mystery && n < p.min) errors.push(`Mystery needs at least ${p.min} players.`);
   else if (!crim) errors.push('The deck needs at least one killer (a gang member or a Psycho).');
-  if ((counts.godfather || 0) > 1) errors.push('Only one Godfather per game.');
+  for (const [id, k] of Object.entries(counts)) if (k > 1 && !MULTI.has(id)) errors.push(`Only one ${ROLES[id].name} per game (you have ${k}).`);
+  const allowed = MODE_ROLES[config.preset];
+  if (allowed) for (const id of Object.keys(counts)) if (!allowed.includes(id)) errors.push(`The ${ROLES[id].name} is not used in ${p.label} mode.`);
+  if (counts.femme_fatale && !fac('mafia')) warnings.push('The Femme Fatale works with the Mafia, but there is no Mafia in this deck.');
   if (fac('yakuza') === 1) warnings.push('A lone Yakuza can’t form a clan; consider two.');
   if (n && crim * 2 >= n) errors.push('The killers would start equal to or larger than everyone else.');
   else if (n && crim * 3 > n) warnings.push('Heavy: more than a third of players are killers.');
-  if (n && !counts.detective && !counts.priest && !counts.journalist) warnings.push('No investigators: the town has no way to learn roles.');
+  if (n && !['detective', 'priest', 'judge', 'jailer', 'journalist'].some((r) => counts[r])) warnings.push('No investigators: the Civilians have no way to learn who is who.');
+  if (n && fac('mafia') > 2 && !counts.godfather) warnings.push('A family this size usually has a Godfather.');
   if (n && n < 5) warnings.push('Mafia plays best with 5 or more.');
   return { counts, errors, warnings, hidden: !!p.mystery };
 }
 
 // ───────────────────────── Names & narration (public data only) ─────────────────────────
-const gangLabel = (G, f) => (f === 'mafia' ? G.pub.config.gangName || 'Mafia' : f === 'yakuza' ? 'Yakuza' : f === 'town' ? 'Town' : 'Independent');
+const gangLabel = (G, f) => (f === 'mafia' ? G.pub.config.gangName || 'Mafia' : f === 'yakuza' ? 'Yakuza' : f === 'town' ? 'Civilians' : 'Independent');
 function scene(id, facts = {}, config = DEFAULT_CONFIG) {
   const city = config.city || 'the city';
   const gang = config.gangName || 'Mafia';
@@ -135,8 +139,8 @@ function scene(id, facts = {}, config = DEFAULT_CONFIG) {
     case 'LOBBY': return { title: 'Take your seat', text: `Scan the code to join. ${city} is waiting.` };
     case 'INTRO': return { title: `Welcome to ${city}`, text: 'Look at your phone and hold to learn who you are. Tell no one.' };
     case 'NIGHT': return facts.round === 1
-      ? { title: 'The first night', text: `Close your eyes and follow your phone. ${gang} meets in the shadows. No blood tonight.` }
-      : { title: `Night ${facts.round}`, text: 'The streets go quiet. Close your eyes and follow your phone.' };
+      ? { title: 'The first night', text: `Follow your phone and keep your screen to yourself. ${gang} meets in the shadows. No blood tonight.` }
+      : { title: `Night ${facts.round}`, text: 'The streets go quiet. Follow your phone and keep your screen to yourself.' };
     case 'DAWN': {
       const v = facts.victims || [];
       const extra = (facts.news || []).join(' ');
@@ -144,7 +148,7 @@ function scene(id, facts = {}, config = DEFAULT_CONFIG) {
       const list = v.map((x) => x.name + (x.revealText ? ` (${x.revealText})` : '')).join(v.length > 2 ? ', ' : ' and ');
       return { title: 'The city awakens', text: `${list} ${v.length > 1 ? 'were' : 'was'} found at dawn.${extra ? ' ' + extra : ''}` };
     }
-    case 'DISCUSSION': return { title: `Day ${facts.round}: discussion`, text: facts.silenced && facts.silenced.length ? `Share your thoughts. ${facts.silenced.join(', ')} ${facts.silenced.length > 1 ? 'are' : 'is'} hypnotised and can’t vote today.` : 'Share your thoughts. Find the truth.' };
+    case 'DISCUSSION': return { title: `Day ${facts.round}: discussion`, text: facts.silenced && facts.silenced.length ? `Share your thoughts. ${facts.silenced.join(', ')} ${facts.silenced.length > 1 ? 'are' : 'is'} silenced and can’t vote today.` : 'Share your thoughts. Find the truth.' };
     case 'NOMINATION': return { title: 'Name your suspects', text: `Nominate on your phone. A name needs ${facts.threshold} nomination${facts.threshold === 1 ? '' : 's'} to stand trial.` };
     case 'VOTING': return { title: 'The vote', text: facts.revote ? 'A tie. Vote again between the tied names.' : 'Cast your vote on your phone. Votes are final.' };
     case 'ELIMINATION': return facts.victim
@@ -179,7 +183,7 @@ function createGame({ code, title, mode, config }) {
   audit(G, `Room created (${G.pub.mode.replace('_', ' ')})`);
   return G;
 }
-const freshSec = () => ({ roles: {}, night: null, nominations: {}, votes: {}, private: {}, audit: [], nurseLast: {}, uses: {}, marks: {}, tough: {}, clients: [] });
+const freshSec = () => ({ roles: {}, night: null, nominations: {}, votes: {}, private: {}, audit: [], nurseLast: {}, uses: {}, marks: {}, redirect: {}, reports: [] });
 
 function publicLog(G, text, kind = 'info') {
   G.pub.log.push({ at: now(), text, kind });
@@ -254,44 +258,57 @@ function setScene(G, id, facts = {}) {
 }
 
 // ───────────────────────── Night: abilities and gang kills ─────────────────────────
-function usesLeft(G, id) {
-  const a = R(G, id) && R(G, id).ability;
+// A role has one night power (`ability`) and may have a second one (`alt`, e.g. the Detective's one-time shot).
+// The player picks which to use each night; n.mode[id] remembers the choice.
+const actionsOf = (G, id) => { const r = R(G, id); return r ? [r.ability, r.alt].filter(Boolean) : []; };
+const actionOf = (G, id, mode) => { const r = R(G, id); if (!r) return null; const m = mode !== undefined ? mode : G.sec.night && G.sec.night.mode[id]; return m === 'alt' && r.alt ? r.alt : r.ability; };
+function usesLeft(G, id, a = actionOf(G, id)) {
   return a && a.uses ? a.uses - ((G.sec.uses[id] || {})[a.kind] || 0) : Infinity;
 }
-// Who this player's own power may target tonight: null = no power, [] = power unavailable tonight.
-function abilityTargets(G, id) {
-  const a = R(G, id) && R(G, id).ability;
+// Who this player's power may target tonight: null = no power, [] = power unavailable tonight.
+function abilityTargets(G, id, mode) {
+  const a = actionOf(G, id, mode);
   const n = G.sec.night;
   if (!a || !n) return null;
   if (a.from && n.round < a.from) return [];
   if (a.kind === 'investigate' && n.round === 1 && !G.pub.config.detectiveFirstNight) return [];
-  if (usesLeft(G, id) <= 0) return [];
+  if (usesLeft(G, id, a) <= 0) return [];
   const living = alive(G);
-  if (a.targets === 'dead') return G.pub.players.filter((p) => !p.alive).map((p) => p.id);
   if (a.kind === 'protect') return living.filter((p) => (G.pub.config.nurseSelf || p.id !== id) && (G.pub.config.nurseRepeat || G.sec.nurseLast[id] !== p.id)).map((p) => p.id);
   if (a.targets === 'alive_any') return living.map((p) => p.id);
   return living.filter((p) => p.id !== id).map((p) => p.id);
 }
+// Second pick for two-person powers (Journalist, Hypnotist): anyone alive except the first pick (and yourself).
+const secondTargets = (G, id, first) => alive(G).filter((p) => p.id !== first && p.id !== id).map((p) => p.id);
 const killTargets = (G, id) => {
   const g = gangOf(G, id);
   return g && G.sec.night && G.sec.night.killAllowed ? alive(G).filter((p) => sideOf(G, p.id) !== g).map((p) => p.id) : [];
 };
-// Gang decision: a living leader (Godfather) decides; otherwise every living member must agree. `skip` = members to ignore.
-function gangDecision(G, gang, skip = new Set()) {
+const killWeight = (G, id) => R(G, id).killWeight || 1;
+// Gang decision by weighted majority: each living member picks; the Godfather's pick counts twice.
+// A name wins as soon as it holds more than half of the family's weight. Once everyone has picked (or at
+// morning, `final`), the name with the most weight wins; a tie means nobody is attacked.
+// `skip` = members who can't take part tonight (jailed or blocked).
+function gangDecision(G, gang, skip = new Set(), final = false) {
   const n = G.sec.night;
   const fam = alive(G).filter((p) => gangOf(G, p.id) === gang && !skip.has(p.id));
   if (!fam.length) return null;
-  const leader = fam.find((p) => R(G, p.id).leader);
-  if (leader) return n.kill[leader.id] || null;
-  const picks = fam.map((p) => n.kill[p.id]);
-  return picks.every((t) => t && t === picks[0]) ? picks[0] : null;
+  const total = fam.reduce((s, p) => s + killWeight(G, p.id), 0);
+  const w = {};
+  for (const p of fam) if (n.kill[p.id]) w[n.kill[p.id]] = (w[n.kill[p.id]] || 0) + killWeight(G, p.id);
+  const best = Object.entries(w).sort((a, b) => b[1] - a[1]);
+  if (best.length && best[0][1] * 2 > total) return best[0][0];
+  const everyone = fam.every((p) => n.kill[p.id]);
+  if ((everyone || final) && best.length && (best.length === 1 || best[0][1] > best[1][1])) return best[0][0];
+  return null;
 }
+const gangStuck = (G, gang) => { const fam = alive(G).filter((p) => gangOf(G, p.id) === gang); return fam.every((p) => G.sec.night.kill[p.id]) && !gangDecision(G, gang); };
 function nightDone(G, id) {
   const n = G.sec.night;
   if (!n) return false;
   const g = gangOf(G, id);
   const killing = g && n.killAllowed;
-  if (killing && !gangDecision(G, g)) return false;
+  if (killing && !gangDecision(G, g) && !n.kill[id]) return false;
   const t = abilityTargets(G, id);
   if (t && t.length) return id in n.act;
   return killing ? true : id in n.act; // nothing to choose: just confirm "asleep"
@@ -365,8 +382,8 @@ function enter(G, to) {
   if (to === 'NIGHT') {
     pub.round++;
     pub.nominations = {}; pub.ballot = []; pub.votesIn = 0; pub.tally = null; pub.revote = false; pub.inRevote = false; pub.silenced = [];
-    G.sec.nominations = {}; G.sec.votes = {}; G.sec.clients = [];
-    G.sec.night = { round: pub.round, killAllowed: pub.round > 1 || RULESETS[pub.ruleset].firstNightKill, kill: {}, act: {} };
+    G.sec.nominations = {}; G.sec.votes = {}; G.sec.redirect = {};
+    G.sec.night = { round: pub.round, killAllowed: pub.round > 1 || !!(RULESETS[pub.ruleset] || {}).firstNightKill, kill: {}, act: {}, mode: {}, second: {} };
     if (pub.phase === 'NOMINATION') publicLog(G, 'No one stood trial. Night falls.');
   }
   if (to === 'DAWN') fx = resolveNight(G);
@@ -434,78 +451,109 @@ function eliminate(G, id, how, news = [], dead = []) {
   return news;
 }
 
+// Investigators see sides, not roles. The Snitch's frame makes someone look like the family for one night;
+// the Godfather and the Impostor look innocent (unless framed).
+function apparentSide(G, id, framed) {
+  if (framed.has(id)) return framed.get(id);
+  if (R(G, id).appearsInnocent) return 'town';
+  return factionOf(G, id);
+}
+const STEPS = ['jail', 'block', 'frame', 'protect', 'guard', 'investigate', 'compare', 'snoop', 'mark', 'silence', 'redirect', 'gang', 'shoot', 'kill', 'note'];
+
 function resolveNight(G) {
   const n = G.sec.night;
   const living = alive(G);
+  const nm = (id) => P(G, id).name;
   const acts = {};
   for (const p of living) {
     const t = n.act[p.id];
-    if (R(G, p.id).ability && t && t !== 'skip' && P(G, t)) acts[p.id] = t;
+    if (actionOf(G, p.id) && t && t !== 'skip' && P(G, t)) acts[p.id] = t;
   }
-  const kind = (id) => R(G, id).ability.kind;
+  const kind = (id) => actionOf(G, id).kind;
   const ids = Object.keys(acts);
-  // 1. Jail (blocks + protects). 2. Blocks (Vixen, Thief): a jailed blocker does nothing.
+  const report = []; // for the Game Master who isn't playing: what happened, in resolution order
+  const log = (actor, text) => report.push({ actor: actor ? nm(actor) : null, role: actor ? R(G, actor).name : null, text });
+  // 1. Jail (blocks + protects). 2. Blocks (Thief, Vixen): a jailed blocker does nothing.
   const jailed = new Set(ids.filter((id) => kind(id) === 'jail').map((id) => acts[id]));
-  const blocked = new Set(ids.filter((id) => kind(id) === 'block' && !jailed.has(id)).map((id) => acts[id]));
+  const blocked = new Set();
+  for (const id of ids.filter((x) => kind(x) === 'block')) if (!jailed.has(id)) blocked.add(acts[id]);
   const voided = (id) => jailed.has(id) || blocked.has(id);
-  for (const id of ids) if (voided(id) && kind(id) !== 'jail') privately(G, id, `Night ${n.round}: something stopped you. Your power failed tonight.`);
+  for (const id of ids) {
+    if (kind(id) === 'jail') log(id, `jailed ${nm(acts[id])}`);
+    else if (voided(id)) { privately(G, id, `Night ${n.round}: something stopped you. Your power failed tonight.`); log(id, `tried to target ${nm(acts[id])}, but was ${jailed.has(id) ? 'jailed' : 'blocked'}`); }
+    else if (kind(id) === 'block') log(id, `blocked ${nm(acts[id])}`);
+  }
   const live = ids.filter((id) => !voided(id) || kind(id) === 'jail');
   const of = (k) => live.filter((id) => kind(id) === k);
   const use = (id) => { const k = kind(id); const u = (G.sec.uses[id] = G.sec.uses[id] || {}); u[k] = (u[k] || 0) + 1; };
-  // 3. Protection
+  // 3. Frames
+  const framed = new Map();
+  for (const id of of('frame')) { framed.set(acts[id], gangOf(G, id) || 'mafia'); privately(G, id, `Night ${n.round}: you framed ${nm(acts[id])}.`); log(id, `framed ${nm(acts[id])}`); }
+  // 4. Protection
   const safe = new Set(jailed);
-  for (const id of of('protect')) { safe.add(acts[id]); G.sec.nurseLast[id] = acts[id]; privately(G, id, `Night ${n.round}: you protected ${P(G, acts[id]).name}.`); }
+  for (const id of of('protect')) { safe.add(acts[id]); G.sec.nurseLast[id] = acts[id]; privately(G, id, `Night ${n.round}: you protected ${nm(acts[id])}.`); log(id, `protected ${nm(acts[id])}`); }
   const guards = {};
-  for (const id of of('guard')) { guards[acts[id]] = id; privately(G, id, `Night ${n.round}: you guarded ${P(G, acts[id]).name}.`); }
-  G.sec.clients = of('defend').map((id) => { privately(G, id, `Night ${n.round}: ${P(G, acts[id]).name} is your client tomorrow.`); return acts[id]; });
-  // 4. Information
-  for (const id of of('investigate')) {
-    const t = P(G, acts[id]);
-    const f = factionOf(G, t.id);
-    const innocent = !CRIMINAL.has(f) || R(G, t.id).appearsInnocent;
-    privately(G, id, `Night ${n.round}: ${t.name} is ${innocent ? 'innocent' : 'with ' + gangLabel(G, f)}.`);
+  for (const id of of('guard')) { guards[acts[id]] = id; privately(G, id, `Night ${n.round}: you guarded ${nm(acts[id])}.`); log(id, `guarded ${nm(acts[id])}`); }
+  // 5. Information
+  const sideWord = (f) => (CRIMINAL.has(f) ? `with ${gangLabel(G, f)}` : 'not a criminal');
+  for (const id of [...of('jail'), ...of('investigate')]) {
+    const t = acts[id];
+    const text = `${nm(t)} is ${sideWord(apparentSide(G, t, framed))}.`;
+    privately(G, id, `Night ${n.round}: ${text}`);
+    log(id, `${kind(id) === 'jail' ? 'questioned' : 'investigated'} ${nm(t)}: “${text}”`);
   }
-  for (const id of of('snoop')) { const t = P(G, acts[id]); privately(G, id, `Night ${n.round}: ${t.name} is the ${R(G, t.id).name}.`); }
-  for (const id of of('autopsy')) { const t = P(G, acts[id]); privately(G, id, `Night ${n.round}: ${t.name} was truly the ${R(G, t.id).name}.`); }
+  for (const id of of('compare')) {
+    const a = acts[id], b = n.second[id];
+    if (!P(G, b)) continue;
+    const grp = (f) => (CRIMINAL.has(f) ? f : 'not criminal');
+    const same = grp(apparentSide(G, a, framed)) === grp(apparentSide(G, b, framed));
+    const text = `${nm(a)} and ${nm(b)} are ${same ? 'on the same side' : 'on different sides'}.`;
+    privately(G, id, `Night ${n.round}: ${text}`);
+    log(id, `compared ${nm(a)} and ${nm(b)}: “${text}”`);
+  }
+  for (const id of of('snoop')) { const t = acts[id]; privately(G, id, `Night ${n.round}: ${nm(t)} is the ${R(G, t).name}.`); log(id, `looked into ${nm(t)}: ${R(G, t).name}`); }
   const news = [];
-  for (const id of of('expose')) {
-    use(id);
-    const t = P(G, acts[id]);
-    const r = R(G, t.id);
-    t.exposed = { roleName: r.name, faction: r.faction };
-    news.push(`The morning paper exposes ${t.name} as the ${r.name}.`);
+  for (const id of of('mark')) { G.sec.marks[id] = acts[id]; privately(G, id, `Night ${n.round}: you marked ${nm(acts[id])}.`); log(id, `marked ${nm(acts[id])}`); }
+  const silenced = [...new Set(of('silence').map((id) => { log(id, `silenced ${nm(acts[id])}`); privately(G, id, `Night ${n.round}: ${nm(acts[id])} can’t vote tomorrow.`); return acts[id]; }))];
+  G.sec.redirect = {};
+  for (const id of of('redirect')) {
+    const b = n.second[id];
+    if (!P(G, b)) continue;
+    G.sec.redirect[acts[id]] = b;
+    privately(G, id, `Night ${n.round}: tomorrow, ${nm(acts[id])}’s vote counts for ${nm(b)} if ${nm(b)} is on the ballot.`);
+    log(id, `hypnotised ${nm(acts[id])}: their vote goes to ${nm(b)}`);
   }
-  for (const id of of('mark')) { G.sec.marks[id] = acts[id]; privately(G, id, `Night ${n.round}: you marked ${P(G, acts[id]).name}.`); }
-  const silenced = [...new Set(of('silence').map((id) => acts[id]))];
-  for (const id of of('note')) privately(G, id, `Night ${n.round}: you noted ${P(G, acts[id]).name} as a suspect.`);
-  // 5. Attacks: gang kills (blocked members don't count), the Psycho, the Sheriff.
+  for (const id of of('note')) privately(G, id, `Night ${n.round}: you noted ${nm(acts[id])} as a suspect.`);
+  // 6. Attacks: gang kills (jailed/blocked members don't count), the one-time shots, the Psycho.
   const attacks = [];
   if (n.killAllowed) {
     const skip = new Set(living.filter((p) => voided(p.id)).map((p) => p.id));
     for (const g of GANGS) {
       const fam = living.filter((p) => gangOf(G, p.id) === g);
       if (!fam.length) continue;
-      const t = gangDecision(G, g, skip);
-      if (t) attacks.push(t);
-      else for (const p of fam) privately(G, p.id, `Night ${n.round}: your ${g === 'yakuza' ? 'clan' : 'family'} made no decision, so nobody was attacked.`);
+      const t = gangDecision(G, g, skip, true);
+      if (t) { attacks.push(t); log(null, `${gangLabel(G, g)} attacked ${nm(t)}`); }
+      else { log(null, `${gangLabel(G, g)} made no decision`); for (const p of fam) privately(G, p.id, `Night ${n.round}: your ${g === 'yakuza' ? 'clan' : 'family'} made no decision, so nobody was attacked.`); }
     }
   }
-  for (const id of [...of('kill'), ...of('shoot')]) { if (kind(id) === 'shoot') use(id); attacks.push(acts[id]); }
+  for (const id of [...of('shoot'), ...of('kill')]) { if (kind(id) === 'shoot') use(id); attacks.push(acts[id]); log(id, `attacked ${nm(acts[id])}`); }
   const dead = [];
   for (const t of attacks) {
     const tp = P(G, t);
     if (!tp || !tp.alive) continue;
-    if (safe.has(t)) { audit(G, 'A night attack was prevented'); continue; }
+    if (safe.has(t)) { audit(G, 'A night attack was prevented'); log(null, `${nm(t)} was attacked but protected`); continue; }
     const bg = guards[t];
-    if (bg && P(G, bg).alive) { delete guards[t]; eliminate(G, bg, 'night', news, dead); continue; }
-    if (R(G, t).toughOnce && !G.sec.tough[t]) { G.sec.tough[t] = true; privately(G, t, `Night ${n.round}: you were attacked and shrugged it off. Next time you won’t.`); continue; }
+    if (bg && P(G, bg).alive) { delete guards[t]; eliminate(G, bg, 'night', news, dead); log(null, `${nm(bg)} took the hit for ${nm(t)}`); continue; }
     eliminate(G, t, 'night', news, dead);
+    log(null, `${nm(t)} was eliminated`);
   }
   G.pub.silenced = silenced.filter((id) => P(G, id).alive);
-  if (G.pub.silenced.length) news.push(`${G.pub.silenced.map((id) => P(G, id).name).join(', ')} ${G.pub.silenced.length > 1 ? 'are' : 'is'} hypnotised and can’t vote today.`);
+  if (G.pub.silenced.length) news.push(`${G.pub.silenced.map((id) => P(G, id).name).join(', ')} ${G.pub.silenced.length > 1 ? 'are' : 'is'} silenced and can’t vote today.`);
+  G.sec.reports.push({ round: n.round, lines: report });
+  if (G.sec.reports.length > 30) G.sec.reports.shift();
   G.sec.night = null;
   const victims = dead.filter((p) => p.out === 'night').map((p) => ({ id: p.id, name: p.name, revealed: p.revealed, revealText: revealText(G, p.revealed) }));
-  publicLog(G, victims.length ? `${victims.map((v) => v.name + (v.revealText ? ` (${v.revealText})` : '')).join(', ')} found at dawn.` : 'Nobody died in the night.', victims.length ? 'death' : 'info');
+  publicLog(G, victims.length ? `${victims.map((v) => v.name + (v.revealText ? ` (${v.revealText})` : '')).join(', ')} eliminated in the night.` : 'Nobody was eliminated in the night.', victims.length ? 'death' : 'info');
   for (const line of news) publicLog(G, line, 'death');
   setScene(G, 'DAWN', { victims, news });
   checkVictory(G);
@@ -519,8 +567,9 @@ function tallyVotes(G) {
   for (const p of alive(G)) {
     const v = G.sec.votes[p.id];
     const w = R(G, p.id).passive === 'double_vote' ? 2 : 1; // Judge
+    const to = v && v !== 'abstain' && G.sec.redirect[p.id] in counts ? G.sec.redirect[p.id] : v; // Hypnotist
     if (v === 'abstain') abstain++;
-    else if (v && v in counts) counts[v] += w;
+    else if (to && to in counts) counts[to] += w;
   }
   const top = Math.max(0, ...Object.values(counts));
   const leaders = Object.keys(counts).filter((id) => counts[id] === top && top > 0);
@@ -529,15 +578,9 @@ function tallyVotes(G) {
   G.pub.revote = false;
   if (leaders.length === 1) {
     const v = P(G, leaders[0]);
-    const lawyer = alive(G).some((p) => R(G, p.id).ability && R(G, p.id).ability.kind === 'defend');
-    if (lawyer && G.sec.clients.includes(v.id)) {
-      acquitted = v.name; G.sec.clients = G.sec.clients.filter((c) => c !== v.id);
-      reason = `The town voted against ${v.name}, but a Lawyer got them acquitted. Nobody is eliminated today.`;
-    } else {
-      victim = v;
-      eliminate(G, v.id, 'vote', news, dead);
-      if (R(G, v.id).winsAs === 'loner') G.pub.outcome = { winner: 'loner', reason: 'The town voted out the Loner.' };
-    }
+    victim = v;
+    eliminate(G, v.id, 'vote', news, dead);
+    if (R(G, v.id).winsAs === 'loner') G.pub.outcome = { winner: 'loner', reason: 'The town voted out the Loner.' };
   } else if (leaders.length > 1 && G.pub.config.tieRule === 'revote' && !G.pub.inRevote) {
     G.pub.revote = true; G.pub.ballot = leaders; reason = 'A tie. The tied names go to a second vote.';
   } else reason = top === 0 ? 'Nobody received a vote.' : 'A tie. Nobody is eliminated today.';
@@ -628,8 +671,9 @@ function seenRole(G, id) {
   return { ok: true };
 }
 
-// part: 'kill' (the gang's choice) or 'ability' (own power; target 'skip' for optional powers, null to just sleep).
-function nightAction(G, id, target, part = 'ability') {
+// part: 'kill' (the gang's choice) or 'ability' (own power; target 'skip' to hold back, null to just rest).
+// opts.mode: 'alt' to use the role's second power; opts.target2: the second person for two-person powers.
+function nightAction(G, id, target, part = 'ability', opts = {}) {
   const err = requireAlive(G, id);
   if (err) return { error: err };
   if (G.pub.phase !== 'NIGHT' || !G.sec.night) return { error: 'It is not night.' };
@@ -639,26 +683,32 @@ function nightAction(G, id, target, part = 'ability') {
     if (!g || !n.killAllowed) return { error: 'You have no kill to choose tonight.' };
     if (!killTargets(G, id).includes(target)) return { error: 'You can’t choose that person tonight.' };
     const decided = gangDecision(G, g);
-    if (decided) return decided === target && n.kill[id] === target ? { ok: true, duplicate: true } : { error: 'The choice is locked.' };
+    if (decided) return n.kill[id] === target ? { ok: true, duplicate: true } : { error: 'Your family has decided. The choice is locked.' };
     n.kill[id] = target;
     return { ok: true };
   }
   if (target === undefined) target = null;
-  const targets = abilityTargets(G, id);
-  const a = R(G, id).ability;
-  if (id in n.act) return n.act[id] === target ? { ok: true, duplicate: true } : { error: 'Your choice is locked for tonight.' };
+  const mode = opts.mode === 'alt' && R(G, id).alt ? 'alt' : 'main';
+  const a = actionOf(G, id, mode);
+  if (id in n.act) return n.act[id] === target && (n.mode[id] || 'main') === mode ? { ok: true, duplicate: true } : { error: 'Your choice is locked for tonight.' };
+  const targets = abilityTargets(G, id, mode);
   if (target === 'skip') {
-    if (!a || !a.optional) return { error: 'Choose someone.' };
+    if (!a || !(a.optional || R(G, id).alt)) return { error: 'Choose someone.' };
     n.act[id] = 'skip';
     return { ok: true };
   }
   if (target === null) {
-    if (targets && targets.length) return { error: 'Choose someone.' };
+    if (actionsOf(G, id).some((x, i) => !x.optional && (abilityTargets(G, id, i ? 'alt' : 'main') || []).length)) return { error: 'Choose someone.' };
     n.act[id] = null;
     return { ok: true };
   }
   if (!targets || !targets.includes(target)) return { error: 'You can’t choose that person tonight.' };
+  if (a.pick2) {
+    if (!secondTargets(G, id, target).includes(opts.target2)) return { error: 'Choose a second person.' };
+    n.second[id] = opts.target2;
+  }
   n.act[id] = target;
+  n.mode[id] = mode;
   return { ok: true };
 }
 
@@ -677,7 +727,7 @@ function vote(G, id, target) {
   const err = requireAlive(G, id);
   if (err) return { error: err };
   if (G.pub.phase !== 'VOTING') return { error: 'Voting is not open.' };
-  if (G.pub.silenced.includes(id)) return { error: 'You are hypnotised and can’t vote today.' };
+  if (G.pub.silenced.includes(id)) return { error: 'You are silenced and can’t vote today.' };
   if (target === 'abstain' && !G.pub.config.allowAbstain) return { error: 'Abstaining is off for this game.' };
   if (target !== 'abstain' && !G.pub.ballot.includes(target)) return { error: 'That person is not on the ballot.' };
   if (G.sec.votes[id]) return G.sec.votes[id] === target ? { ok: true, duplicate: true } : { error: 'Your vote is locked and can’t be changed.' };
@@ -749,9 +799,34 @@ function hostView(G, connected) {
     // The Game Master who doesn't play ("GM only") sees every role. In the other modes the dashboard stays blind.
     roles: gmSeesRoles(G) ? Object.fromEntries(G.pub.players.filter((p) => G.sec.roles[p.id]).map((p) => [p.id, roleCard(G, G.sec.roles[p.id])])) : null,
     acted: gmSeesRoles(G) && G.pub.phase === 'NIGHT' && G.sec.night ? Object.fromEntries(alive(G).map((p) => [p.id, nightDone(G, p.id)])) : null,
+    nightPlan: gmSeesRoles(G) && G.pub.phase === 'NIGHT' && G.sec.night ? nightPlan(G) : null,
+    nightReports: gmSeesRoles(G) ? G.sec.reports.slice(-3) : null,
   };
 }
 const gmSeesRoles = (G) => G.pub.mode === 'moderator_only';
+// The night sequence for the Game Master who isn't playing: every role's choice so far, in resolution order.
+function nightPlan(G) {
+  const n = G.sec.night;
+  const nm = (id) => (P(G, id) ? P(G, id).name : '?');
+  const rows = [];
+  for (const p of alive(G)) {
+    const r = R(G, p.id);
+    const a = r && actionOf(G, p.id);
+    if (!a || a.kind === 'note') continue;
+    const t = n.act[p.id];
+    const done = p.id in n.act;
+    rows.push({ step: STEPS.indexOf(a.kind), role: r.name, faction: r.faction, player: p.name, action: done ? a.verb : actionsOf(G, p.id).map((x) => x.verb).join(' or '),
+      choice: !done ? null : t === 'skip' || t === null ? 'held back' : nm(t) + (n.second[p.id] ? ` → ${nm(n.second[p.id])}` : ''), done });
+  }
+  if (n.killAllowed) for (const g of GANGS) {
+    const fam = alive(G).filter((p) => gangOf(G, p.id) === g);
+    if (!fam.length) continue;
+    const d = gangDecision(G, g);
+    rows.push({ step: STEPS.indexOf('gang'), role: gangLabel(G, g), faction: g, player: fam.map((p) => `${p.name}${killWeight(G, p.id) > 1 ? ' (×2)' : ''}: ${n.kill[p.id] ? nm(n.kill[p.id]) : '…'}`).join(' · '),
+      action: 'Victim', choice: d ? nm(d) : gangStuck(G, g) ? 'tied: nobody unless they agree' : null, done: !!d });
+  }
+  return rows.sort((a, b) => a.step - b.step);
+}
 function playerView(G, id, connected) {
   const me = P(G, id);
   const base = { ...common(G), players: publicPlayers(G, connected).map(({ ready, seenRole, online, ...x }) => x) };
@@ -769,13 +844,23 @@ function playerView(G, id, connected) {
       const leader = fam.find((p) => R(G, p.id).leader);
       night.kill = {
         allowed: n.killAllowed, targets: killTargets(G, id), pick: n.kill[id] || null, decided: n.killAllowed ? gangDecision(G, g) : null,
-        isLeader: !!leader && leader.id === id, hasLeader: !!leader, // the boss is never named to the others: that would reveal their role
+        isLeader: !!leader && leader.id === id, hasLeader: !!leader, weight: killWeight(G, id), stuck: !!(n.killAllowed && gangStuck(G, g)), // the boss is never named to the others: that would reveal their role
         teamPicks: fam.filter((p) => p.id !== id).map((p) => ({ id: p.id, name: p.name, pick: n.kill[p.id] || null })),
       };
     }
-    const a = ROLES[roleId].ability;
-    const t = abilityTargets(G, id);
-    if (a) night.ability = { kind: a.kind, verb: a.verb, title: a.title, help: a.help, optional: !!a.optional, targets: t || [], done: id in n.act, pick: n.act[id] || null, usesLeft: Number.isFinite(usesLeft(G, id)) ? usesLeft(G, id) : null };
+    const acts = actionsOf(G, id);
+    if (acts.length) {
+      const modes = acts.map((a, i) => {
+        const m = i ? 'alt' : 'main';
+        const t = abilityTargets(G, id, m) || [];
+        const left = usesLeft(G, id, a);
+        return { mode: m, kind: a.kind, verb: a.verb, title: a.title, help: a.help, optional: !!a.optional, pick2: a.pick2 || null, targets: t,
+          second: a.pick2 ? Object.fromEntries(t.map((x) => [x, secondTargets(G, id, x)])) : null, usesLeft: Number.isFinite(left) ? left : null };
+      });
+      const used = n.mode[id] === 'alt' ? modes[1] : modes[0];
+      night.ability = { ...modes[0], modes, done: id in n.act, pick: n.act[id] || null, pick2nd: n.second[id] || null, used: { mode: used.mode, verb: used.verb },
+        canSkip: modes.some((m) => m.optional) || modes.length > 1 };
+    }
     night.sleep = !night.ability && !(night.kill && night.kill.allowed);
     out.night = night;
   }
@@ -785,8 +870,17 @@ function playerView(G, id, connected) {
   return { ...base, me: out };
 }
 
+// Older saved games (before night modes, frames and reports) get the fields they're missing.
+function migrate(G) {
+  const sec = G.sec;
+  sec.redirect = sec.redirect || {}; sec.reports = sec.reports || []; sec.uses = sec.uses || {}; sec.marks = sec.marks || {};
+  for (const id of Object.keys(sec.roles || {})) if (!ROLES[sec.roles[id]]) sec.roles[id] = sec.roles[id] === 'mafioso' ? 'thug' : 'bystander'; // retired cards
+  if (sec.night) { sec.night.mode = sec.night.mode || {}; sec.night.second = sec.night.second || {}; }
+  return G;
+}
+
 module.exports = {
-  PHASES, DEFAULT_CONFIG, validateConfig, buildDeck, createGame, addPlayer, removeFromLobby, configure,
+  migrate, PHASES, DEFAULT_CONFIG, validateConfig, buildDeck, createGame, addPlayer, removeFromLobby, configure,
   advance, pause, resume, extend, narrate, replay, endGame, playerLeft, setReady, seenRole, nightAction, nominate, vote,
   checklist, hostView, displayView, playerView, nextPhaseOf, scene,
 };

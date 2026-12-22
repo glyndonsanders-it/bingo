@@ -36,7 +36,7 @@ const NAMES = ['Ana', 'Ben', 'Carla', 'Dev', 'Eli', 'Faye'];
   await shot(home, '02-setup');
   await home.fill('#title', 'Friday Noir');
   await home.selectOption('#preset', 'custom');
-  await home.fill('#customRoles input[data-role=mafioso]', '1'); await home.fill('#customRoles input[data-role=detective]', '1'); await home.fill('#customRoles input[data-role=nurse]', '1');
+  await home.fill('#customRoles input[data-role=thug]', '1'); await home.uncheck('#customRoles input[data-role=godfather]'); await home.check('#customRoles input[data-role=detective]'); await home.check('#customRoles input[data-role=nurse]');
   await home.selectOption('#gang', 'The Outfit');
   await home.click('details.pending summary');
   await shot(home, '02b-setup-roles');
@@ -132,7 +132,7 @@ const NAMES = ['Ana', 'Ben', 'Carla', 'Dev', 'Eli', 'Faye'];
   await gmNext();
   await sleep(300);
   await shot(disp, '08-tv-night');
-  const maf = byRole('Mafioso')[0], det = byRole('Detective')[0], nur = byRole('Nurse')[0];
+  const maf = byRole('Thug')[0], det = byRole('Detective')[0], nur = byRole('Nurse')[0];
   const town = phones.filter((x) => x !== maf);
   await maf.p.screenshot({ path: path.join(OUT, '09-phone-mafia-first-night.png') });
   await act(maf);
@@ -152,8 +152,9 @@ const NAMES = ['Ana', 'Ben', 'Carla', 'Dev', 'Eli', 'Faye'];
   await det.p.waitForSelector('#history li:has-text("is with The Outfit")');
   await det.p.screenshot({ path: path.join(OUT, '12-phone-detective-history.png') });
   await det.p.click('#t-action');
-  // GM page must not contain the result
-  if ((await home.content()).includes('is with The Outfit')) throw new Error('GM page leaked the investigation');
+  // The GM isn't playing here, so the dashboard shows what happened at night (the blind GM case is in mafia-security.js)
+  await home.waitForSelector('.nightplan:has-text("What happened on night 1")');
+  await shot(home, '12b-gm-night-report');
   await shot(disp, '13-tv-dawn');
 
   // ── Day: discussion → nomination → voting ──

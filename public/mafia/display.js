@@ -1,7 +1,7 @@
 // Public Story Display. Receives displayView only (sanitized on the server).
 (function () {
   const { $, esc, code, hashParam, portrait, setPhotoAuth, sceneHTML, syncClock, remainingMs, fmt, announce, PHASE_LABEL, factionLabel, setGang, isCriminal } = Noir;
-  const artOf = (role) => (S && S.guide.find((r) => r.id === role) || {}).art || (role && role !== 'mafioso' ? `/mafia/cards/${role}.jpg` : '');
+  const artOf = (role) => (S && S.guide.find((r) => r.id === role) || {}).art || (role ? `/mafia/cards/${role}.jpg` : '');
   const CODE = code();
   const KEY = hashParam('d');
   setPhotoAuth(CODE, 'd=' + encodeURIComponent(KEY));
@@ -62,7 +62,7 @@
     const items = s.phase === 'LOBBY' || s.phase === 'INTRO' ? ['LOBBY', 'INTRO', 'NIGHT', 'DAWN', 'DISCUSSION'] : s.phase === 'GAME_OVER' ? ['ELIMINATION', 'GAME_OVER'] : CYCLE;
     const at = items.indexOf(s.phase);
     $('#timeline').innerHTML = items.map((p, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${PHASE_LABEL[p]}${i === at ? '<span class="sr"> (now)</span>' : ''}</li>`).join('');
-    const nm = (id, k) => (k > 1 ? (id === 'mafioso' ? 'Mafiosi' : (s.guide.find((r) => r.id === id) || { name: id }).name + 's') : (s.guide.find((r) => r.id === id) || { name: id }).name);
+    const nm = (id, k) => (k > 1 ? (s.guide.find((r) => r.id === id) || { name: id }).name + 's' : (s.guide.find((r) => r.id === id) || { name: id }).name);
     $('#deck').innerHTML = s.mystery ? 'In this city:<br><b>Mystery</b> · the roles are secret' : s.deck ? 'In this city:<br>' + Object.entries(s.deck).filter(([, k]) => k).map(([id, k]) => `<b>${k}</b> ${esc(nm(id, k))}`).join(' · ') : '';
     $('#pause').hidden = !s.paused;
     panel(s);
@@ -82,7 +82,7 @@
     } else if (s.phase === 'INTRO') {
       h = `<div class="big-note">${s.check.alive} players · roles dealt in secret</div>${s.mystery ? '' : cast(s)}`;
     } else if (s.phase === 'NIGHT') {
-      h = '<div class="big-note">The city sleeps. Eyes closed, phones low.</div>';
+      h = '<div class="big-note">Night in the city. Phones out: everyone taps something, so nobody stands out.</div>';
     } else if (s.phase === 'NOMINATION') {
       const noms = Object.entries(s.nominations).sort((a, b) => b[1] - a[1]);
       h = noms.length ? `<div class="ballot">${noms.map(([id, k]) => `<div class="cand">${portrait(P(id))}<div class="nm">${esc(P(id).name)}</div><div class="ct num">${k}/${s.threshold}</div></div>`).join('')}</div>` : '<div class="big-note">No nominations yet</div>';

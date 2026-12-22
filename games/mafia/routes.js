@@ -71,6 +71,7 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, dataD
     const row = q.game.get(code);
     if (!row) return null;
     const G = { pub: JSON.parse(row.pub_json), sec: JSON.parse(q.sec.get(code).sec_json) };
+    E.migrate(G);
     G.auditSaved = G.sec.audit.length;
     games.set(code, G);
     return G;
@@ -164,10 +165,18 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, dataD
 
   // Public role catalog for the setup screen (no game data).
   const C = require('./catalog');
+  // Live deck check for the setup screen: the same validation the server applies when the game starts.
+  app.post('/api/mafia/deck', express.json({ limit: '4kb' }), (req, res) => {
+    const n = Math.max(0, Math.min(40, Math.floor(Number(req.body && req.body.players) || 0)));
+    const cfg = E.validateConfig((req.body && req.body.config) || {});
+    const d = E.buildDeck(cfg, n);
+    res.json({ players: n, counts: d.hidden ? {} : d.counts, hidden: d.hidden, errors: d.errors, warnings: d.warnings });
+  });
   app.get('/api/mafia/catalog', (req, res) => {
     res.set('Cache-Control', 'public, max-age=300');
     res.json({
-      roles: Object.values(C.ROLES).map((r) => ({ id: r.id, name: r.name, faction: r.faction, category: r.category, summary: r.summary, art: r.art })),
+      roles: Object.values(C.ROLES).map((r) => ({ id: r.id, name: r.name, faction: r.faction, category: r.category, summary: r.summary, art: r.art, multi: C.MULTI.has(r.id) })),
+      modeRoles: C.MODE_ROLES,
       presets: Object.fromEntries(Object.entries(C.PRESETS).map(([k, v]) => [k, { label: v.label, blurb: v.blurb || '', min: v.min, max: v.max }])),
       gangNames: C.GANG_NAMES,
     });
@@ -235,15 +244,18 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, dataD
     if (ph === 'NIGHT' && me.night) {
       const { kill: k, ability: a } = me.night;
       if (k && k.allowed && !k.decided && k.targets.length) {
-        // A leader picks at random; followers copy the leader, or the first mate who picked, so the family agrees.
-        const leadPick = k.leaderName ? (k.teamPicks.find((x) => x.name === k.leaderName) || {}).pick : null;
-        let want = null;
-        if (k.isLeader) want = k.pick ? null : rand(k.targets);
-        else if (k.leaderName) want = leadPick && leadPick !== k.pick ? leadPick : null;
-        else { const mate = (k.teamPicks.find((x) => x.pick) || {}).pick; want = mate ? (mate !== k.pick ? mate : null) : (k.pick ? null : rand(k.targets)); }
+        // Bots follow the first mate who picked (so the family agrees), or pick at random.
+        const mate = (k.teamPicks.find((x) => x.pick) || {}).pick;
+        const want = k.pick ? null : mate || rand(k.targets);
         if (want && k.targets.includes(want)) return E.nightAction(G, b.id, want, 'kill');
       }
-      if (a && !a.done) return E.nightAction(G, b.id, a.optional && crypto.randomInt(4) ? 'skip' : (a.targets.length ? rand(a.targets) : null));
+      if (a && !a.done) {
+        const m = a.modes.find((x) => x.targets.length && !(x.usesLeft === 1 && crypto.randomInt(3))) || a.modes[0];
+        if (!m.targets.length) return E.nightAction(G, b.id, a.canSkip ? 'skip' : null);
+        if (m.optional && crypto.randomInt(4)) return E.nightAction(G, b.id, 'skip');
+        const t = rand(m.targets);
+        return E.nightAction(G, b.id, t, 'ability', { mode: m.mode, target2: m.pick2 ? rand(m.second[t]) : null });
+      }
       if (me.night.sleep && !me.night.done) return E.nightAction(G, b.id, null);
       return null;
     }
@@ -404,7 +416,7 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, dataD
     });
     playerOp('player:ready', (G, id, a) => E.setReady(G, id, a.ready));
     playerOp('player:seen', (G, id) => E.seenRole(G, id));
-    playerOp('player:night', (G, id, a) => E.nightAction(G, id, a.target === undefined ? null : a.target, a.part === 'kill' ? 'kill' : 'ability'));
+    playerOp('player:night', (G, id, a) => E.nightAction(G, id, a.target === undefined ? null : a.target, a.part === 'kill' ? 'kill' : 'ability', { mode: a.mode === 'alt' ? 'alt' : 'main', target2: typeof a.target2 === 'string' ? a.target2 : null }));
     playerOp('player:nominate', (G, id, a) => {
       const r = E.nominate(G, id, a.target);
       if (r.ok && !r.duplicate) q.insertVote.run(G.pub.code, G.pub.round, 'nomination', id, a.target, now());
