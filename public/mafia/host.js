@@ -1,10 +1,12 @@
-// Blind Game Master dashboard. Receives hostView only: public state plus counts. It never receives roles,
-// night targets, or who voted for whom, so there is nothing secret here to hide.
+// Game Master dashboard. Receives hostView: public state plus counts. When the Game Master also plays (or only
+// organizes) it never receives roles. In "Game Master only" mode the GM isn't playing, so the server adds every
+// player's role (state.roles) and who has finished the night (state.acted); nothing else secret is sent.
 (function () {
-  const { $, $$, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, guideHTML } = Noir;
+  const { $, $$, esc, code, hashParam, portrait, setPhotoAuth, sceneHTML, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, guideHTML } = Noir;
   const CODE = location.pathname.startsWith('/room/') ? code() : '';
   let KEY = hashParam('k');
-  let S = null, displayKey = '', evTab = 'log', lastPhase = '';
+  let S = null, displayKey = '', evTab = 'log', lastPhase = '', showRoles = true;
+  try { showRoles = localStorage.getItem('mf:gmRoles') !== 'hide'; } catch (e) {}
 
   const PH = ['LOBBY', 'INTRO', 'NIGHT', 'DAWN', 'DISCUSSION', 'NOMINATION', 'VOTING', 'ELIMINATION', 'GAME_OVER'];
 
@@ -95,6 +97,7 @@
     socket.emit('host:auth', { code: CODE, key: KEY }, (r) => {
       if (!r || !r.ok) { $('#badKey').hidden = false; $('#dash').hidden = true; $('#setup').hidden = true; return; }
       displayKey = r.displayKey;
+      setPhotoAuth(CODE, 'k=' + encodeURIComponent(KEY));
       $('#openScreen').hidden = $('#copyScreen').hidden = false;
       render(r.state);
       if ($('#setup').hidden) showDash();
@@ -141,8 +144,11 @@
     $('#hTitle').textContent = s.narration.title;
     $('#hNarr').textContent = s.narration.text;
     $('#check').innerHTML = checkHTML(s);
-    // Players: public status only
+    // Players: public status, plus every role when the Game Master isn't playing (server decides; see hostView)
     $('#plCount').textContent = `(${s.check.alive}/${s.players.length} alive)`;
+    const R = s.roles;
+    $('#roleBar').hidden = !R;
+    if (R) { $('#roleToggle').textContent = showRoles ? 'Hide roles' : 'Show roles'; $('#roleToggle').setAttribute('aria-pressed', String(showRoles)); }
     $('#plist').innerHTML = s.players.map((p) => {
       let st = p.online ? 'online' : 'offline';
       if (s.phase === 'LOBBY') st += p.ready ? ' · ready' : ' · not ready';
@@ -151,7 +157,11 @@
       if (s.phase === 'GAME_OVER' && p.revealed) st = `${p.revealed.roleName} · ${p.alive ? 'survived' : 'eliminated'}`;
       if (p.bot) st = 'practice bot · ' + st.replace(/^(online|offline) · ?/, '');
       const btn = s.phase === 'LOBBY' ? `<button data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">Remove</button>` : (p.alive && s.phase !== 'GAME_OVER' ? `<button data-left="${esc(p.id)}" aria-label="Mark ${esc(p.name)} as left">Player left</button>` : '');
-      return `<li class="${p.alive ? '' : 'dead'}"><span class="dot ${p.online ? 'on' : ''}" aria-hidden="true"></span>${portrait(p.name)}<span class="nm">${esc(p.name)}<small>${esc(st)}</small></span>${btn}</li>`;
+      const role = R && R[p.id];
+      if (s.acted && p.id in s.acted) st += s.acted[p.id] ? ' · done for tonight ✓' : ' · still choosing';
+      const tag = role ? `<span class="rtag f-${esc(role.faction)}" ${showRoles ? '' : 'hidden'}>${esc(role.name)} <i>${esc(factionLabel(role.faction))}</i></span>` : '';
+      const rj = p.bot || s.phase === 'GAME_OVER' ? '' : `<button data-rejoin="${esc(p.id)}" aria-label="Rejoin code for ${esc(p.name)}" title="Lost connection? Show a QR code that puts ${esc(p.name)} back in their seat">Rejoin</button>`;
+      return `<li class="${p.alive ? '' : 'dead'}"><span class="dot ${p.online ? 'on' : ''}" aria-hidden="true"></span>${portrait(p)}<span class="nm">${esc(p.name)}${tag}<small>${esc(st)}</small></span>${rj || btn ? `<span class="acts">${rj}${btn}</span>` : ''}</li>`;
     }).join('') || '<li class="muted">Nobody yet. Share the code.</li>';
     // Lobby box
     if (s.phase === 'LOBBY') {
@@ -159,7 +169,7 @@
       const nm = (id) => (s.guide.find((r) => r.id === id) || { name: id }).name;
       const deck = d && d.hidden ? 'secret (Mystery)' : d ? Object.entries(d.counts).filter(([, k]) => k).map(([id, k]) => `${k} ${k > 1 ? (id === 'mafioso' ? 'Mafiosi' : nm(id) + 's') : nm(id)}`).join(' · ') : '';
       const bots = s.players.filter((p) => p.bot).length;
-      const hint = s.mode === 'host_player' ? '<p class="small">Playing too? Join on <b>your phone</b> with this code. Your role stays on your phone; this dashboard never shows it.</p>' : s.mode === 'organizer_only' ? '<p class="small">When the room is set up, use <b>More controls → Hand off control</b> to give the Game Master link to someone else. Your link then stops working.</p>' : '';
+      const hint = s.mode === 'host_player' ? '<p class="small">Playing too? Join on <b>your phone</b> with this code. Your role stays on your phone; this dashboard never shows it.</p>' : s.mode === 'moderator_only' ? '<p class="small">You are not playing, so once roles are dealt this dashboard shows <b>everyone\'s role</b>. Keep this screen to yourself.</p>' : s.mode === 'organizer_only' ? '<p class="small">When the room is set up, use <b>More controls → Hand off control</b> to give the Game Master link to someone else. Your link then stops working.</p>' : '';
       $('#lobbyBox').innerHTML = `<div class="card lobby"><img src="/qr/${s.code}.svg" alt="QR code to join room ${esc(s.code)}"><div><p class="eyebrow">Players join at</p><div class="code num">${esc(s.code)}</div><p class="muted small">${esc(location.host)}/join/${esc(s.code)}</p><p class="deck">Deck for ${s.players.length}: <b>${esc(deck || '—')}</b></p>${hint}<p class="botrow"><button class="btn ghost" id="addBots" ${bots >= 15 ? 'disabled' : ''}>Add 5 practice bots</button><small class="muted">Testing alone? Bots join, act and vote by themselves. ${bots ? `${bots} in the room.` : ''}</small></p></div></div>`;
       $('#addBots').onclick = async (e) => { const r = await call(socket, 'host:addBots', { n: 5 }, e.currentTarget); if (!r.ok) toast(r.error, true); else toast('Practice bots joined.'); };
     } else $('#lobbyBox').innerHTML = '';
@@ -234,7 +244,8 @@
     document.body.innerHTML = `<main class="setup"><div class="card"><h2 class="serif">Control handed off</h2><p>Send this link to the new Game Master. It's the only working host link now.</p><p><input style="width:100%" readonly value="${esc(url)}" onclick="this.select()"></p><button class="btn gold" onclick="navigator.clipboard.writeText('${esc(url)}')">Copy link</button> <a class="btn ghost" href="/">Back to games</a></div></main>`;
   };
   $('#plist').addEventListener('click', async (e) => {
-    const k = e.target.closest('[data-kick]'), l = e.target.closest('[data-left]');
+    const k = e.target.closest('[data-kick]'), l = e.target.closest('[data-left]'), rj = e.target.closest('[data-rejoin]');
+    if (rj) return rejoin(S.players.find((x) => x.id === rj.dataset.rejoin));
     if (k) {
       const p = S.players.find((x) => x.id === k.dataset.kick);
       if (!(await dialog(`Remove ${p.name}?`, 'They leave the lobby and their seat stops working.', 'Remove'))) return;
@@ -246,6 +257,27 @@
       const r = await call(socket, 'host:left', { playerId: p.id, confirm: true }); if (!r.ok) toast(r.error, true);
     }
   });
+
+  $('#roleToggle').onclick = () => {
+    showRoles = !showRoles;
+    try { localStorage.setItem('mf:gmRoles', showRoles ? 'show' : 'hide'); } catch (e) {}
+    render(S);
+  };
+  // Rejoin: for a player who lost their seat on this device (new phone, other browser, cleared data, an in-app
+  // QR scanner browser). A fresh link replaces the old one, so only whoever scans this QR code gets the seat.
+  async function rejoin(p) {
+    if (!p) return;
+    if (!(await dialog(`Rejoin code for ${p.name}?`, `Use this when ${esc(p.name)} can't get back in on their own (reopening the join link on the same phone usually works). A new QR code is made for their seat; any old page they still have open stops working.`, 'Make QR code'))) return;
+    const r = await call(socket, 'host:rejoin', { playerId: p.id, origin: location.origin });
+    if (!r.ok) return toast(r.error, true);
+    const d = $('#rejoinDlg');
+    $('#rjName').textContent = r.name;
+    $('#rjQr').innerHTML = r.svg;
+    $('#rjUrl').value = r.url;
+    d.showModal();
+  }
+  $('#rjCopy').onclick = () => { navigator.clipboard.writeText($('#rjUrl').value).then(() => toast('Link copied. Send it to that player only.')).catch(() => $('#rjUrl').select()); };
+  $('#rjClose').onclick = () => { $('#rejoinDlg').close(); $('#rjQr').innerHTML = ''; $('#rjUrl').value = ''; };
 
   function tick() {
     if (!S) return;

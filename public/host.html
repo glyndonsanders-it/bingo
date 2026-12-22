@@ -270,7 +270,7 @@ body.pr #sheet{display:block}
     <b>Is this card correct?</b> Check the names and photos match the squares.
     <div class="row tight" style="justify-content:flex-start;margin:8px 0 0"><button class="btn big" id="verifyYes">✓ Confirm winner</button><button class="btn alt" id="verifyNo">✗ Not valid</button></div>
   </div>
-  <div class="row"><button class="btn alt red" id="kickBtn" hidden>Remove player</button><button class="btn" id="cardClose">Close</button></div>
+  <div class="row"><button class="btn alt red" id="kickBtn" hidden>Remove player</button><button class="btn alt" id="rejoinBtn" hidden title="For a player who can't get back in: a QR code that puts them back on this card">Rejoin QR code</button><button class="btn" id="cardClose">Close</button></div>
 </dialog>
 
 <script src="/socket.io/socket.io.js"></script>

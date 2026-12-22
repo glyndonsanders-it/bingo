@@ -42,7 +42,7 @@ h1{font-weight:700;font-size:5.6em;line-height:1.02;letter-spacing:.06em;text-tr
 /* Lobby join panel */
 .scene .moon{width:7vmin}
 .join{display:flex;align-items:center;gap:3em;background:rgba(9,8,7,.78);border:1px solid var(--line);border-radius:1.2em;padding:2em 2.6em}
-.join img{width:20em;height:20em;background:#fff;border-radius:.8em;padding:.6em}
+.join img{width:30em;height:30em;flex:none;background:#fff;border-radius:.8em;padding:.7em}
 .join .code{font:700 7em/1 var(--f-sans);letter-spacing:.16em;color:var(--gold-light)}
 .join .url{font-size:1.6em;color:var(--ivory)}
 .join .cnt{font-size:1.6em;color:var(--muted);margin-top:.6em}
@@ -86,3 +86,16 @@ body.idle .fsbtn{opacity:0}
 .reveal-card .rart{width:13em;aspect-ratio:3/4;object-fit:cover;border-radius:.6em;border:.15em solid var(--gold);opacity:0;animation:appear 1.4s ease-out 1.6s forwards}
 .reveal-card.has-art .portrait{display:none}
 .cast .noimg{display:grid;place-items:center;aspect-ratio:3/4;border-radius:.5em;border:2px solid #c94a4a;font-size:3em;color:#f2a5a5;background:radial-gradient(circle at 50% 30%,#5a1820,#170a0b)}
+
+/* Lobby: the QR code sits high and large, and nothing is drawn over it */
+body.lobby .content{justify-content:flex-start;padding-top:2.2em}
+body.lobby h1{font-size:4.2em}
+body.lobby .narr{font-size:2em}
+body.lobby .content .orn{margin:.3em auto}
+body.lobby .people{display:none}
+.join .jside{text-align:left;min-width:0;max-width:34em}
+.arrivals{list-style:none;margin:1em 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.5em .6em;max-height:14em;overflow:hidden}
+.arrivals li{display:flex;align-items:center;gap:.45em;font-size:1.25em;font-weight:600;background:rgba(255,255,255,.05);border:1px solid var(--line-soft);border-radius:999px;padding:.2em .8em .2em .2em}
+.arrivals li .portrait{--pz:1.8em;border-width:1px}
+.arrivals li:first-child{border-color:var(--gold);animation:fade .8s ease-out}
+.arrivals li.more{padding:.3em .8em;color:var(--muted)}

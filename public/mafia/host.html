@@ -22,7 +22,7 @@
 
 <!-- Setup wizard (new room) and lobby settings share this form -->
 <main id="setup" class="setup" hidden>
-  <div class="intro"><p class="eyebrow">New game</p><h2 class="serif">Set the scene</h2><p class="muted">You run the story as a <b>blind Game Master</b>: the server deals the roles, and this dashboard never shows who is who.</p></div>
+  <div class="intro"><p class="eyebrow">New game</p><h2 class="serif">Set the scene</h2><p class="muted">The server deals the roles in secret. If you only run the game, this dashboard shows you everyone's role once they're dealt. If you also play, it stays blind and your role lives only on your phone.</p></div>
   <form id="sf" class="grid2">
     <section class="card">
       <h3>Room</h3>
@@ -30,7 +30,7 @@
       <div class="field" id="codeField"><label for="code">Room code (optional, up to 5)</label><input id="code" maxlength="5" class="num" placeholder="Random" autocapitalize="characters"></div>
       <div class="field"><label for="city">City name (used in the story)</label><input id="city" maxlength="24" value="Port Noir"></div>
       <fieldset class="field"><legend>Who is hosting?</legend>
-        <label class="opt"><input type="radio" name="mode" value="moderator_only" checked> <span><b>Game Master only</b><br><small>You run the game and don't play.</small></span></label>
+        <label class="opt"><input type="radio" name="mode" value="moderator_only" checked> <span><b>Game Master only</b><br><small>You run the game and don't play. You see every player's role.</small></span></label>
         <label class="opt"><input type="radio" name="mode" value="host_player"> <span><b>Game Master who also plays</b><br><small>You join on your phone like everyone else. Your role lives only on your phone.</small></span></label>
         <label class="opt"><input type="radio" name="mode" value="organizer_only"> <span><b>Organizer</b><br><small>Set up the room, then hand control to someone else. You get no role and no secrets.</small></span></label>
       </fieldset>
@@ -74,6 +74,7 @@
   <div class="cols">
     <section class="card col players" aria-labelledby="plH">
       <h2 id="plH" class="eyebrow">Players <span id="plCount" class="num"></span></h2>
+      <div id="roleBar" class="rolebar" hidden><span class="small muted">You can see every role. Keep this screen private.</span><button class="btn ghost" id="roleToggle" aria-pressed="true">Hide roles</button></div>
       <ul id="plist"></ul>
     </section>
     <section class="col center">
@@ -119,6 +120,7 @@
   <div class="field"><label for="nT">Title</label><input id="nT" maxlength="60"></div>
   <div class="field"><label for="nX">Text</label><textarea id="nX" maxlength="280" rows="4"></textarea></div>
   <div class="row"><button class="btn ghost" id="nNo">Cancel</button><button class="btn gold" id="nYes">Publish</button></div></dialog>
+<dialog id="rejoinDlg" class="rejoin" aria-labelledby="rjH"><h3 id="rjH" class="serif">Rejoin: <span id="rjName"></span></h3><p class="muted small">Only this player should scan it. It puts them back in their seat with their role.</p><div id="rjQr" class="rjqr"></div><input id="rjUrl" readonly onclick="this.select()" aria-label="Rejoin link"><div class="row"><button class="btn ghost" id="rjCopy">Copy link</button><button class="btn gold" id="rjClose">Done</button></div></dialog>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/mafia/common.js"></script>
 <script src="/mafia/host.js"></script>

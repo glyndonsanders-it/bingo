@@ -10,6 +10,9 @@
   };
 
   let code = normCode(location.pathname.split('/')[2]);
+  // A rejoin link from the host (…/join/CODE#t=TOKEN) puts this phone back on that player's card.
+  const handed = new URLSearchParams(location.hash.slice(1)).get('t');
+  if (handed && code) { LS.set('hb2:p:' + code, handed); history.replaceState(null, '', location.pathname); }
   let token = code ? LS.get('hb2:p:' + code) : null;
   let R = null; // room view
   let ME = null; // {id, name, card, marks}
@@ -95,6 +98,7 @@
   socket.on('room', (room) => { const was = R && R.status; R = room; render(was); });
   socket.on('me', async (m) => { await setMe(m); render(); });
   socket.on('kicked', () => { forget(); message('You were removed', 'The host removed you from this room.'); });
+  socket.on('moved', () => { forget(); message('Your card moved', 'The host gave your card to another device with a rejoin code.'); });
   socket.on('fx', (fx) => {
     if (!ME) return;
     if (fx.type === 'start') toast('Game on! Go find people 🏃');

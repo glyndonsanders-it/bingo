@@ -24,17 +24,17 @@ legend{font-weight:600;font-size:.92rem;margin-bottom:6px}
 .track li{flex:1;min-width:92px;text-align:center;font-size:.8rem;color:var(--muted);padding:8px 4px 6px;border-bottom:2px solid #3b322b;white-space:nowrap}
 .track li.done{color:#cfc3b2;border-color:#6d5f52}
 .track li.now{color:var(--gold-light);border-color:var(--gold);font-weight:700}
-.cols{display:grid;grid-template-columns:260px 1fr 300px;gap:14px;align-items:start}
-@media (max-width:1100px){.cols{grid-template-columns:230px 1fr}.events{grid-column:1/-1}}
+.cols{display:grid;grid-template-columns:300px 1fr 300px;gap:14px;align-items:start}
+@media (max-width:1100px){.cols{grid-template-columns:280px 1fr}.events{grid-column:1/-1}}
 @media (max-width:760px){.cols{grid-template-columns:1fr}}
 .col{min-width:0}
-.players ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:70vh;overflow:auto}
+.players ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:70vh;overflow:auto}
 .players li{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line-soft);font-size:.92rem}
 .players li .portrait{--pz:30px;flex:none}
 .players li .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .players li.dead .nm{color:var(--muted);text-decoration:line-through}
 .players li small{color:var(--muted);font-size:.74rem;display:block;text-decoration:none}
-.players li button{background:none;border:1px solid var(--line-soft);color:var(--muted);border-radius:8px;font-size:.72rem;padding:4px 6px;cursor:pointer;min-height:30px}
+.players li button{flex:none;background:none;border:1px solid var(--line-soft);color:var(--muted);border-radius:8px;font-size:.72rem;padding:4px 6px;cursor:pointer;min-height:30px}
 .players li button:hover{border-color:var(--danger);color:var(--ivory)}
 .stagecard{position:relative;overflow:hidden;padding:0;min-height:300px;border-color:var(--line)}
 .stagecard .atmo{position:absolute;inset:0}
@@ -72,3 +72,19 @@ textarea{width:100%;resize:vertical}
 .rolecounts h4{margin:12px 0 6px;font:700 .75rem/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
 .rolecounts .counts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 #roleGuide{margin-top:10px}
+
+.rolebar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;padding:6px 8px;border:1px dashed var(--line);border-radius:10px}
+.rolebar .btn{min-height:32px;padding:4px 10px;font-size:.78rem}
+.players li .rtag{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:.76rem;line-height:1.2;margin:2px 0 1px;padding:1px 7px;border-radius:6px;border:1px solid var(--line-soft)}
+.players li .rtag[hidden]{display:none}
+.players li .rtag i{font-style:normal;font-weight:500;color:var(--muted)}
+.players li .rtag.f-mafia,.players li .rtag.f-yakuza{color:#f2a5a5;border-color:rgba(201,74,74,.6);background:rgba(101,28,37,.25)}
+.players li .rtag.f-town{color:#9fd3b4;border-color:rgba(92,155,120,.55)}
+.players li .rtag.f-neutral{color:var(--gold-light);border-color:rgba(200,155,69,.6)}
+dialog.rejoin{max-width:380px;text-align:center}
+.rjqr{background:#fff;border-radius:12px;padding:10px;margin:10px auto;width:min(280px,70vw)}
+.rjqr svg{display:block;width:100%;height:auto}
+dialog.rejoin input{width:100%;margin-bottom:10px}
+dialog.rejoin .row{display:flex;gap:8px;justify-content:center}
+.players li .acts{flex:none;display:grid;gap:4px}
+.players li .acts button{min-height:26px;padding:2px 6px}

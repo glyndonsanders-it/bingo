@@ -22,7 +22,10 @@
   <form id="jf" class="card">
     <div class="field"><label for="jcode">Room code</label><input id="jcode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" class="num codein"></div>
     <div class="field"><label for="jname">Your name</label><input id="jname" maxlength="20" autocomplete="nickname" placeholder="As others know you"></div>
+    <div class="field photo-field"><span class="pv" id="jphotoPrev" aria-hidden="true"></span><label class="btn ghost" for="jphoto"><span id="jphotoLbl">Add a photo (optional)</span></label><input type="file" id="jphoto" accept="image/*" capture="user" class="sr"></div>
+    <p class="muted small" style="margin-top:-6px">Shown on the big screen next to your name. Deleted when the game ends.</p>
     <p class="err" id="jerr" role="alert"></p>
+    <p class="muted small rejoin-help"><b>Got disconnected?</b> Open the same join link on the same phone and browser: you go straight back to your seat. On another phone or browser, ask the Game Master for your <b>rejoin QR code</b>.</p>
     <button class="btn gold big block" id="jbtn">Join the game</button>
   </form>
 </main>
@@ -47,6 +50,7 @@
   <section id="tab-log" class="tab" aria-labelledby="t-log" hidden>
     <h2 class="serif">Public game log</h2>
     <ol id="log" class="feed"></ol>
+    <div class="card settings"><h3>Your photo</h3><p class="muted small">Optional. Shown next to your name; deleted from the server when the game ends.</p><label class="btn ghost" for="gphoto">Add or change photo</label><input type="file" id="gphoto" accept="image/*" capture="user" class="sr"></div>
     <div class="card settings"><h3>Connection</h3><p class="muted small" id="connInfo"></p><button class="btn ghost" id="leave">Leave this device's seat</button></div>
   </section>
 </main>

@@ -443,6 +443,7 @@
       }).join('');
     } else g.innerHTML = '';
     $('#kickBtn').hidden = false;
+    $('#rejoinBtn').hidden = false;
     $('#verifyBar').hidden = !(p && p.pending);
     $('#cardDlg').showModal();
     fitCells($('#cardGrid'));
@@ -499,6 +500,21 @@
     document.body.appendChild(lb);
     lb.showModal();
   }
+  // Rejoin: for a player who lost their card on their phone (other browser, cleared data, QR-scanner browser).
+  $('#rejoinBtn').addEventListener('click', async () => {
+    const p = S.players.find((x) => x.id === cardPid);
+    if (!confirm(`Make a rejoin QR code for ${p ? p.name : 'this player'}?\n\nOnly they should scan it. Any old page they still have open stops working.`)) return;
+    const r = await emit('host:rejoin', { playerId: cardPid, origin: location.origin });
+    if (!r.ok) return toast(r.error, true);
+    const d = document.createElement('dialog');
+    d.className = 'rejoin-dlg';
+    d.innerHTML = `<h2>Rejoin: ${esc(r.name)}</h2><p class="small">Have ${esc(r.name)} scan this with their phone camera. It puts them back on their card.</p><div style="background:#fff;padding:10px;border-radius:12px;width:min(280px,70vw);margin:8px auto">${r.svg}</div><input readonly style="width:100%" value="${esc(r.url)}" onclick="this.select()" aria-label="Rejoin link"><div class="row"><button class="btn alt" data-copy>Copy link</button><button class="btn" data-close>Done</button></div>`;
+    d.querySelector('[data-copy]').onclick = () => copy(r.url, 'Rejoin link copied. Send it to that player only.');
+    d.querySelector('[data-close]').onclick = () => d.close();
+    d.addEventListener('close', () => d.remove());
+    document.body.appendChild(d);
+    d.showModal();
+  });
   $('#kickBtn').addEventListener('click', async () => {
     const p = S.players.find((x) => x.id === cardPid);
     if (!confirm(`Remove ${p ? p.name : 'this player'} from the room?`)) return;

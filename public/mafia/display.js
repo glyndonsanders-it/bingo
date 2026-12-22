@@ -1,9 +1,10 @@
 // Public Story Display. Receives displayView only (sanitized on the server).
 (function () {
-  const { $, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, announce, PHASE_LABEL, factionLabel, setGang, isCriminal } = Noir;
+  const { $, esc, code, hashParam, portrait, setPhotoAuth, sceneHTML, syncClock, remainingMs, fmt, announce, PHASE_LABEL, factionLabel, setGang, isCriminal } = Noir;
   const artOf = (role) => (S && S.guide.find((r) => r.id === role) || {}).art || (role && role !== 'mafioso' ? `/mafia/cards/${role}.jpg` : '');
   const CODE = code();
   const KEY = hashParam('d');
+  setPhotoAuth(CODE, 'd=' + encodeURIComponent(KEY));
   const socket = io('/mafia');
   let S = null, lastN = 0, lastPhase = '';
 
@@ -45,6 +46,7 @@
     if (!s) return;
     S = s; syncClock(s.serverNow);
     document.body.classList.toggle('night', s.phase === 'NIGHT');
+    document.body.classList.toggle('lobby', s.phase === 'LOBBY');
     $('#chapter').textContent = chapter(s);
     if (s.narration.n !== lastN) {
       lastN = s.narration.n;
@@ -73,23 +75,26 @@
     let h = '';
     if (s.phase === 'LOBBY') {
       const url = `${location.host}/join/${s.code}`;
-      h = `<div class="join"><img src="/qr/${s.code}.svg" alt="QR code to join"><div style="text-align:left"><div class="eyebrow">Room code</div><div class="code num">${esc(s.code)}</div><div class="url">${esc(url)}</div><div class="cnt">${s.players.length} ${s.players.length === 1 ? 'player has' : 'players have'} taken a seat</div></div></div>`;
+      // The seat row is hidden in the lobby so nothing can ever cover the QR code; newest arrivals are listed here instead.
+      const recent = s.players.slice(-12).reverse();
+      const more = s.players.length - recent.length;
+      h = `<div class="join"><img src="/qr/${s.code}.svg" alt="QR code to join"><div class="jside"><div class="eyebrow">Room code</div><div class="code num">${esc(s.code)}</div><div class="url">${esc(url)}</div><div class="cnt">${s.players.length} ${s.players.length === 1 ? 'player has' : 'players have'} taken a seat</div>${recent.length ? `<ul class="arrivals">${recent.map((p) => `<li>${portrait(p)}<span>${esc(p.name)}</span></li>`).join('')}${more > 0 ? `<li class="more">+${more} more</li>` : ''}</ul>` : ''}</div></div>`;
     } else if (s.phase === 'INTRO') {
       h = `<div class="big-note">${s.check.alive} players · roles dealt in secret</div>${s.mystery ? '' : cast(s)}`;
     } else if (s.phase === 'NIGHT') {
       h = '<div class="big-note">The city sleeps. Eyes closed, phones low.</div>';
     } else if (s.phase === 'NOMINATION') {
       const noms = Object.entries(s.nominations).sort((a, b) => b[1] - a[1]);
-      h = noms.length ? `<div class="ballot">${noms.map(([id, k]) => `<div class="cand">${portrait(P(id).name)}<div class="nm">${esc(P(id).name)}</div><div class="ct num">${k}/${s.threshold}</div></div>`).join('')}</div>` : '<div class="big-note">No nominations yet</div>';
+      h = noms.length ? `<div class="ballot">${noms.map(([id, k]) => `<div class="cand">${portrait(P(id))}<div class="nm">${esc(P(id).name)}</div><div class="ct num">${k}/${s.threshold}</div></div>`).join('')}</div>` : '<div class="big-note">No nominations yet</div>';
     } else if (s.phase === 'VOTING') {
-      h = `<div class="ballot">${s.ballot.map((id) => `<div class="cand">${portrait(P(id).name)}<div class="nm">${esc(P(id).name)}</div></div>`).join('')}</div><div class="big-note num" style="flex-basis:100%;max-width:max-content">${s.votesIn} of ${s.check.alive} votes in</div>`;
+      h = `<div class="ballot">${s.ballot.map((id) => `<div class="cand">${portrait(P(id))}<div class="nm">${esc(P(id).name)}</div></div>`).join('')}</div><div class="big-note num" style="flex-basis:100%;max-width:max-content">${s.votesIn} of ${s.check.alive} votes in</div>`;
     } else if (s.phase === 'ELIMINATION' && s.tally) {
       if (s.tally.counts) {
         const max = Math.max(1, ...Object.values(s.tally.counts));
-        h = `<div class="ballot">${Object.entries(s.tally.counts).map(([id, k]) => `<div class="cand ${s.tally.result === id ? 'win' : ''}">${portrait(P(id).name)}<div class="nm">${esc(P(id).name)}</div><div class="ct num">${k}</div><div class="bar"><i style="width:${(k / max) * 100}%"></i></div></div>`).join('')}</div>${s.rules.allowAbstain ? `<p class="muted" style="font-size:1.6em;flex-basis:100%;margin:0">${s.tally.abstain} abstained</p>` : ''}`;
+        h = `<div class="ballot">${Object.entries(s.tally.counts).map(([id, k]) => `<div class="cand ${s.tally.result === id ? 'win' : ''}">${portrait(P(id))}<div class="nm">${esc(P(id).name)}</div><div class="ct num">${k}</div><div class="bar"><i style="width:${(k / max) * 100}%"></i></div></div>`).join('')}</div>${s.rules.allowAbstain ? `<p class="muted" style="font-size:1.6em;flex-basis:100%;margin:0">${s.tally.abstain} abstained</p>` : ''}`;
       }
     } else if (s.phase === 'GAME_OVER') {
-      h = `<div class="final">${s.players.map((p) => `<div class="row f-${p.revealed ? esc(p.revealed.faction) : ''}">${p.revealed && artOf(p.revealed.role) ? `<img src="${esc(artOf(p.revealed.role))}" alt="">` : portrait(p.name)}<div>${esc(p.name)}<small>${p.revealed ? esc(p.revealed.roleName || factionLabel(p.revealed.faction)) : ''}${p.alive ? '' : ' · eliminated'}</small></div></div>`).join('')}</div>`;
+      h = `<div class="final">${s.players.map((p) => `<div class="row f-${p.revealed ? esc(p.revealed.faction) : ''}">${p.revealed && artOf(p.revealed.role) ? `<img src="${esc(artOf(p.revealed.role))}" alt="">` : portrait(p)}<div>${esc(p.name)}<small>${p.revealed ? esc(p.revealed.roleName || factionLabel(p.revealed.faction)) : ''}${p.alive ? '' : ' · eliminated'}</small></div></div>`).join('')}</div>`;
     }
     $('#panel').innerHTML = h;
   }
@@ -101,13 +106,13 @@
   function people(s) {
     const n = s.players.length;
     const box = $('#people');
-    box.hidden = s.phase === 'GAME_OVER' || n === 0;
+    box.hidden = s.phase === 'GAME_OVER' || s.phase === 'LOBBY' || n === 0;
     const z = n > 24 ? 3.4 : n > 16 ? 4.2 : 5.6;
     box.style.setProperty('--pz-d', z + 'em');
     box.style.setProperty('--w', (z + 1.8) + 'em');
     box.innerHTML = s.players.map((p) => {
       const st = !p.alive ? (p.revealed ? esc(p.revealed.roleName || factionLabel(p.revealed.faction)) : 'Eliminated') : '';
-      return `<div class="person ${p.alive ? '' : 'dead'} ${p.revealed && isCriminal(p.revealed.faction) ? 'mafia' : ''}">${portrait(p.name)}<span class="nm">${esc(p.name)}</span>${st ? `<span class="st">${p.alive ? '' : '✕ '}${st}</span>` : ''}</div>`;
+      return `<div class="person ${p.alive ? '' : 'dead'} ${p.revealed && isCriminal(p.revealed.faction) ? 'mafia' : ''}">${portrait(p)}<span class="nm">${esc(p.name)}</span>${st ? `<span class="st">${p.alive ? '' : '✕ '}${st}</span>` : ''}</div>`;
     }).join('');
   }
 
@@ -126,7 +131,7 @@
     const box = $('#reveal');
     const r = v.revealed;
     const what = r ? (r.roleName ? `They were the ${r.roleName}` : r.faction === 'town' ? 'They were with the town' : r.faction === 'neutral' ? 'They played for themselves' : `They were ${factionLabel(r.faction)}`) : 'Their secret goes with them';
-    box.innerHTML = `<div class="reveal-card ${r && artOf(r.role) ? 'has-art' : ''}"><span class="lbl">${esc(label)}</span>${portrait(v.name)}${r && artOf(r.role) ? `<img class="rart" src="${esc(artOf(r.role))}" alt="${esc(r.roleName)} card">` : ''}<div class="who">${esc(v.name)}</div><div class="what">${esc(what)}</div></div>`;
+    box.innerHTML = `<div class="reveal-card ${r && artOf(r.role) ? 'has-art' : ''}"><span class="lbl">${esc(label)}</span>${portrait((S && S.players.find((x) => x.id === v.id)) || v)}${r && artOf(r.role) ? `<img class="rart" src="${esc(artOf(r.role))}" alt="${esc(r.roleName)} card">` : ''}<div class="who">${esc(v.name)}</div><div class="what">${esc(what)}</div></div>`;
     box.hidden = false;
     clearTimeout(revealTimer);
     revealTimer = setTimeout(() => { box.hidden = true; }, 7000);

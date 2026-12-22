@@ -15,6 +15,8 @@ const ok = (name) => { passed++; console.log('  ✓ ' + name); };
 (async () => {
   const mk = async (body) => (await fetch(BASE + '/api/mafia/rooms', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
   const room = await mk({ title: 'Security', mode: 'host_player', config: { preset: 'custom', custom: { mafioso: 2, detective: 1, nurse: 1 } } });
+  const otherRoom = await mk({ title: 'Other room' });
+  const jx0 = await emit(await conn(), 'player:join', { code: otherRoom.code, name: 'Outsider' });
 
   // Host + display + 8 players
   const host = await conn();
@@ -76,6 +78,7 @@ const ok = (name) => { passed++; console.log('  ✓ ' + name); };
   // Host + display never received role assignments
   const noSecrets = (arr, who) => arr.forEach((j) => {
     const o = JSON.parse(j);
+    for (const k of ['roles', 'acted']) { assert.ok(o[k] == null, `${who} got ${k}`); delete o[k]; }
     delete o.deck; delete o.guide; delete o.gangNames; delete o.catalog; delete o.presets; delete o.config; delete o.deckPreview;
     if (o.log) o.log = o.log.filter((l) => !l.text.startsWith('Roles are dealt'));
     const s = JSON.stringify(o);
@@ -147,6 +150,41 @@ const ok = (name) => { passed++; console.log('  ✓ ' + name); };
   // Who-voted-for-whom never sent to anyone
   for (const arr of [hostSeen, dispSeen, ...players.map((p) => p.states)]) for (const j of arr) assert.ok(!/"votes"\s*:\s*\{/.test(j));
   ok('no client ever receives voter identities');
+
+  // Rejoin: only the GM can issue it; the new link takes the seat (same role) and the old one stops working
+  const lost = players.find((p) => p.last.me.alive && p !== det);
+  assert.equal((await emit(players[0].s, 'host:rejoin', { playerId: lost.id })).ok, false);
+  const rj = await emit(host, 'host:rejoin', { playerId: lost.id, origin: BASE });
+  assert.ok(rj.ok && rj.url.includes('#t=') && rj.svg.startsWith('<svg'), rj.error);
+  const newTok = rj.url.split('#t=')[1];
+  await sleep(100);
+  assert.equal((await emit(lost.s, 'player:nominate', { target: players[1].id })).ok, false);
+  assert.equal((await emit(await conn(), 'player:resume', { code: room.code, token: lost.token })).ok, false);
+  const back = await emit(await conn(), 'player:resume', { code: room.code, token: newTok });
+  assert.ok(back.ok && back.state.me.id === lost.id && back.state.me.role.id === roleOf[lost.id]);
+  ok('GM rejoin code restores the same seat and role; the old session stops working; players cannot issue one');
+
+  // Photos: stored per player, visible only to this room, deleted when the game ends
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 7), Buffer.from([0xff, 0xd9])]);
+  const up = (tok, body = jpg) => fetch(BASE + '/api/mafia/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-player-token': tok }, body });
+  assert.equal((await up('forged')).status, 401);
+  assert.equal((await up(players[1].token, Buffer.from('not a jpeg, just some text that is long enough to pass the size check'.repeat(3)))).status, 400);
+  assert.equal((await up(players[1].token)).status, 200);
+  const purl = `${BASE}/mafia/photo/${room.code}/${players[1].id}.jpg`;
+  assert.equal((await fetch(purl)).status, 403);
+  assert.equal((await fetch(purl + '?d=wrong')).status, 403);
+  assert.equal((await fetch(purl + '?t=' + jx0.token)).status, 403, 'a player of another room');
+  assert.equal((await fetch(purl + '?d=' + room.displayKey)).status, 200);
+  assert.equal((await fetch(purl + '?k=' + room.hostKey)).status, 200);
+  assert.equal((await fetch(purl + '?t=' + players[2].token)).status, 200);
+  await sleep(100);
+  assert.ok(players[3].last.players.find((x) => x.id === players[1].id).photo > 0);
+  assert.ok((await emit(host, 'host:end', { confirm: true })).ok);
+  await sleep(150);
+  assert.equal((await fetch(purl + '?d=' + room.displayKey)).status, 404);
+  assert.equal((await up(players[1].token)).status, 409);
+  if (process.env.DATA_DIR) assert.ok(!require('fs').existsSync(require('path').join(process.env.DATA_DIR, 'mafia-photos', room.code)), 'photo folder deleted');
+  ok('player photos: room-only access, JPEG only, deleted when the game ends');
 
   // Kick only in lobby; organizer hand-off revokes old link
   const room2 = await mk({ title: 'Org', mode: 'organizer_only' });

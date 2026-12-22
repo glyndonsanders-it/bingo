@@ -65,3 +65,17 @@ body.play{min-height:100vh;padding-bottom:calc(72px + env(safe-area-inset-bottom
 /* Keep the ability text in view while the card is held: the art shrinks on short screens. */
 .rolecard img.art,.rolecard .noart{max-height:56vh;width:auto;max-width:100%;margin:0 auto;aspect-ratio:3/4}
 .rolecard{background:radial-gradient(90% 60% at 50% 20%,#1e1512,#0d0a09)}
+
+.team .mates{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.team .mates li{display:flex;align-items:center;gap:10px}
+.team .mates li .portrait{--pz:30px;flex:none}
+.team .mates li span{flex:1;font-weight:600}
+.team .mates li em{font-style:normal;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:#f2a5a5;border:1px solid rgba(201,74,74,.55);border-radius:999px;padding:2px 8px}
+.team .mates li.out span{color:var(--muted);text-decoration:line-through}
+.photo-field{display:flex;align-items:center;gap:12px;min-width:0;position:relative}
+.photo-field input.sr,.settings input.sr{left:0;top:0}
+.settings{position:relative}
+.photo-field .btn{flex:1;min-width:0;white-space:normal;text-align:center}
+.photo-field .pv{width:56px;height:56px;border-radius:50%;border:2px solid var(--gold);overflow:hidden;flex:none;background:radial-gradient(circle at 50% 35%,#3a2a22,#120d0b 70%)}
+.photo-field .pv img{width:100%;height:100%;object-fit:cover}
+.rejoin-help{border-top:1px solid var(--line-soft);padding-top:10px;margin-top:14px}

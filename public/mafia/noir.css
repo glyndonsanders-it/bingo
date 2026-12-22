@@ -66,6 +66,7 @@ label{font-weight:600;font-size:.92rem}
 
 /* Portrait: original fedora silhouette in a gold ring */
 .portrait{position:relative;width:var(--pz,56px);aspect-ratio:1;border-radius:50%;border:2px solid var(--gold);background:radial-gradient(circle at 50% 35%,#3a2a22,#120d0b 70%);overflow:hidden;display:block}
+.portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .portrait svg{position:absolute;inset:12% 10% 0;width:80%;height:88%;fill:#060504}
 .portrait .ini{position:absolute;right:-2px;bottom:-2px;background:var(--surface-raised);border:1px solid var(--gold);color:var(--gold-light);font:700 .62rem/1 var(--f-sans);border-radius:999px;padding:3px 5px}
 .dead .portrait{filter:grayscale(1) brightness(.55);border-color:#5a4c40}

@@ -195,7 +195,7 @@ const factionOf = (G, id) => (R(G, id) ? R(G, id).faction : null);
 const gangOf = (G, id) => (GANGS.includes(factionOf(G, id)) ? factionOf(G, id) : null);
 
 function addPlayer(G, { id, name, bot }) {
-  if (G.pub.phase !== 'LOBBY') return { error: 'The game has already started. Ask the host for the next round.' };
+  if (G.pub.phase !== 'LOBBY') return { error: 'This game has already started. Already playing? Ask the Game Master for your rejoin QR code.' };
   const nm = clean(name, MAX_NAME);
   if (!nm) return { error: 'Enter your name.' };
   if (G.pub.players.length >= RULESETS[CURRENT_RULESET].maxPlayers) return { error: 'This room is full.' };
@@ -710,7 +710,7 @@ function guide(G) {
   return ids.map((id) => ({ ...roleCard(G, id), count: G.pub.deck ? G.pub.deck[id] : null }));
 }
 function publicPlayers(G, connected) {
-  return G.pub.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, alive: p.alive, out: p.out, revealed: p.revealed, exposed: p.exposed || null, silenced: G.pub.silenced.includes(p.id), ready: p.ready, seenRole: p.seenRole, online: connected ? (p.bot || !!connected(p.id)) : undefined }));
+  return G.pub.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, alive: p.alive, out: p.out, revealed: p.revealed, exposed: p.exposed || null, silenced: G.pub.silenced.includes(p.id), photo: p.photo || 0, ready: p.ready, seenRole: p.seenRole, online: connected ? (p.bot || !!connected(p.id)) : undefined }));
 }
 function tallyFor(G) {
   if (!G.pub.tally) return null;
@@ -741,8 +741,12 @@ function hostView(G, connected) {
     presets: Object.fromEntries(Object.entries(PRESETS).map(([k, v]) => [k, { label: v.label, blurb: v.blurb || '', min: v.min, max: v.max }])),
     catalog: Object.values(ROLES).map((r) => ({ id: r.id, name: r.name, faction: r.faction, summary: r.summary })),
     gangNames: GANG_NAMES,
+    // The Game Master who doesn't play ("GM only") sees every role. In the other modes the dashboard stays blind.
+    roles: gmSeesRoles(G) ? Object.fromEntries(G.pub.players.filter((p) => G.sec.roles[p.id]).map((p) => [p.id, roleCard(G, G.sec.roles[p.id])])) : null,
+    acted: gmSeesRoles(G) && G.pub.phase === 'NIGHT' && G.sec.night ? Object.fromEntries(alive(G).map((p) => [p.id, nightDone(G, p.id)])) : null,
   };
 }
+const gmSeesRoles = (G) => G.pub.mode === 'moderator_only';
 function playerView(G, id, connected) {
   const me = P(G, id);
   const base = { ...common(G), players: publicPlayers(G, connected).map(({ ready, seenRole, online, ...x }) => x) };
@@ -750,7 +754,7 @@ function playerView(G, id, connected) {
   const roleId = G.sec.roles[id];
   const out = { id, name: me.name, alive: me.alive, ready: me.ready, seenRole: me.seenRole, silenced: G.pub.silenced.includes(id), role: roleCard(G, roleId), team: null, night: null, nomination: null, vote: null };
   const g = roleId && gangOf(G, id);
-  if (g) out.team = G.pub.players.filter((p) => p.id !== id && gangOf(G, p.id) === g).map((p) => ({ id: p.id, name: p.name, alive: p.alive, role: R(G, p.id).name }));
+  if (g) out.team = G.pub.players.filter((p) => p.id !== id && gangOf(G, p.id) === g).map((p) => ({ id: p.id, name: p.name, alive: p.alive, side: gangLabel(G, g) })); // teammates see the side, never each other's exact role
   if (G.pub.phase === 'NIGHT' && G.sec.night && me.alive) {
     const n = G.sec.night;
     const night = { round: n.round, done: nightDone(G, id), kill: null, ability: null };
@@ -759,7 +763,7 @@ function playerView(G, id, connected) {
       const leader = fam.find((p) => R(G, p.id).leader);
       night.kill = {
         allowed: n.killAllowed, targets: killTargets(G, id), pick: n.kill[id] || null, decided: n.killAllowed ? gangDecision(G, g) : null,
-        isLeader: !!leader && leader.id === id, leaderName: leader && leader.id !== id ? leader.name : null,
+        isLeader: !!leader && leader.id === id, hasLeader: !!leader, // the boss is never named to the others: that would reveal their role
         teamPicks: fam.filter((p) => p.id !== id).map((p) => ({ id: p.id, name: p.name, pick: n.kill[p.id] || null })),
       };
     }

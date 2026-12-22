@@ -7,6 +7,7 @@
 // There is no shared "everyone" channel carrying state, so a secret can't ride along to the wrong client.
 
 const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 const E = require('./engine');
 
@@ -18,7 +19,12 @@ const hash = (s) => crypto.createHash('sha256').update(String(s || '')).digest('
 const safeEq = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 
-module.exports = function attachMafia({ app, io, db, express, QRCode, pub, otherCodeTaken, log = console.log }) {
+module.exports = function attachMafia({ app, io, db, express, QRCode, pub, dataDir, otherCodeTaken, log = console.log }) {
+  // Player photos are temporary: stored only while a game runs, deleted when it ends (or the player is removed).
+  const PHOTO_DIR = path.join(dataDir || path.join(__dirname, '..', '..', 'data'), 'mafia-photos');
+  fs.mkdirSync(PHOTO_DIR, { recursive: true });
+  const photoFile = (code, pid) => path.join(PHOTO_DIR, normCode(code), `${String(pid).replace(/[^\w-]/g, '')}.jpg`);
+  const purgePhotos = (code) => fs.rmSync(path.join(PHOTO_DIR, normCode(code)), { recursive: true, force: true });
   db.exec(`
   CREATE TABLE IF NOT EXISTS mafia_games (
     code TEXT PRIMARY KEY, host_key_hash TEXT NOT NULL, display_key TEXT NOT NULL,
@@ -50,6 +56,7 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
     insertPlayer: db.prepare('INSERT INTO mafia_players (id, code, token_hash, name, created_at) VALUES (?, ?, ?, ?, ?)'),
     playerByToken: db.prepare('SELECT * FROM mafia_players WHERE token_hash = ?'),
     revoke: db.prepare('UPDATE mafia_players SET revoked = 1 WHERE id = ?'),
+    setToken: db.prepare('UPDATE mafia_players SET token_hash = ?, revoked = 0 WHERE id = ? AND code = ?'),
     insertVote: db.prepare('INSERT OR IGNORE INTO mafia_votes (code, round, stage, voter_id, target, at) VALUES (?, ?, ?, ?, ?, ?)'),
     insertAudit: db.prepare('INSERT INTO mafia_audit (code, at, text) VALUES (?, ?, ?)'),
     old: db.prepare('SELECT code FROM mafia_games WHERE (ended_at IS NOT NULL AND ended_at < ?) OR updated_at < ?'),
@@ -70,6 +77,7 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
   }
   function save(G) {
     const ended = G.pub.phase === 'GAME_OVER' ? (G.pub.endedAt = G.pub.endedAt || now()) : null;
+    if (ended && G.pub.players.some((p) => p.photo)) { purgePhotos(G.pub.code); G.pub.players.forEach((p) => { p.photo = 0; }); }
     db.exec('BEGIN');
     try {
       q.saveGame.run(JSON.stringify(G.pub), G.pub.phase, now(), ended, G.pub.code);
@@ -84,6 +92,7 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
   // Retention: finished games are deleted after 7 days, abandoned ones after 3 days without activity.
   function sweep() {
     for (const { code } of q.old.all(now() - 7 * 864e5, now() - 3 * 864e5)) { q.del.forEach((s) => s.run(code)); games.delete(code); }
+    for (const dir of fs.readdirSync(PHOTO_DIR)) { const row = q.game.get(dir); if (!row || row.phase === 'GAME_OVER') purgePhotos(dir); }
   }
   setInterval(sweep, 3600e3).unref();
   sweep();
@@ -118,6 +127,39 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
     recent.push(now()); createLog.set(ip, recent);
     log(`[mafia ${code}] room created`);
     res.json({ code, hostKey, displayKey });
+  });
+
+  // ── Player photos (temporary) ──
+  app.post('/api/mafia/photo', express.raw({ type: () => true, limit: 1024 * 1024 }), (req, res) => {
+    const prow = q.playerByToken.get(hash(String(req.get('x-player-token') || '')));
+    if (!prow || prow.revoked) return res.status(401).json({ error: 'Join the room first.' });
+    const G = load(prow.code);
+    const p = G && G.pub.players.find((x) => x.id === prow.id);
+    if (!p) return res.status(401).json({ error: 'Your seat is no longer in this game.' });
+    if (G.pub.phase === 'GAME_OVER') return res.status(409).json({ error: 'The game is over; photos have been deleted.' });
+    const buf = req.body;
+    if (!Buffer.isBuffer(buf) || buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8) return res.status(400).json({ error: 'Send a JPEG photo.' });
+    try {
+      fs.mkdirSync(path.dirname(photoFile(G.pub.code, p.id)), { recursive: true });
+      fs.writeFileSync(photoFile(G.pub.code, p.id), buf);
+    } catch (e) { return res.status(507).json({ error: 'Could not store the photo right now.' }); }
+    p.photo = now();
+    save(G); push(G.pub.code);
+    res.json({ ok: true, v: p.photo });
+  });
+  // Viewable by the room only: the big screen (display key), the Game Master (host key) or a player of this room (token).
+  app.get('/mafia/photo/:code/:pid.jpg', (req, res) => {
+    const row = q.game.get(normCode(req.params.code));
+    if (!row) return res.sendStatus(404);
+    let ok = false;
+    if (req.query.d) ok = safeEq(row.display_key, String(req.query.d));
+    else if (req.query.k) ok = safeEq(row.host_key_hash, hash(String(req.query.k)));
+    else if (req.query.t) { const pr = q.playerByToken.get(hash(String(req.query.t))); ok = !!pr && !pr.revoked && pr.code === row.code; }
+    if (!ok) return res.sendStatus(403);
+    const f = photoFile(row.code, req.params.pid);
+    if (row.phase === 'GAME_OVER' || !fs.existsSync(f)) return res.sendStatus(404);
+    res.set('Cache-Control', 'private, no-cache');
+    res.type('image/jpeg').sendFile(f);
   });
 
   // Public role catalog for the setup screen (no game data).
@@ -278,8 +320,27 @@ module.exports = function attachMafia({ app, io, db, express, QRCode, pub, other
       const G = host(cb);
       if (!G) return;
       const r = E.removeFromLobby(G, playerId);
-      if (r.ok) { q.revoke.run(playerId); nsp.to(`p:${playerId}`).emit('kicked'); nsp.in(`p:${playerId}`).disconnectSockets(true); }
+      if (r.ok) { q.revoke.run(playerId); fs.rmSync(photoFile(G.pub.code, playerId), { force: true }); nsp.to(`p:${playerId}`).emit('kicked'); nsp.in(`p:${playerId}`).disconnectSockets(true); }
       result(cb, G, r);
+    });
+    // Rejoin: a player lost their seat on this device (new phone, other browser, cleared data). The GM issues a fresh
+    // link for that seat; the old one stops working, so only the person holding the new QR code can take the seat.
+    socket.on('host:rejoin', async ({ playerId, origin } = {}, cb) => {
+      const G = host(cb);
+      if (!G) return;
+      const p = G.pub.players.find((x) => x.id === playerId);
+      if (!p || p.bot) return fail(cb, 'No such player.');
+      if (G.pub.phase === 'GAME_OVER') return fail(cb, 'The game is over.');
+      const token = rid(18);
+      if (!q.setToken.run(hash(token), p.id, G.pub.code).changes) return fail(cb, 'No such player.');
+      for (const s of await nsp.in(`p:${p.id}`).fetchSockets()) s.data.tokenHash = null; // an old open page loses the seat
+      nsp.to(`p:${p.id}`).emit('moved');
+      G.sec.audit.push({ at: now(), text: `Game Master issued a rejoin link for ${p.name}` });
+      save(G);
+      const base = /^https?:\/\/[\w.-]+(:\d+)?$/.test(String(origin || '')) ? origin : '';
+      const url = `${base}/room/${G.pub.code}/play#t=${token}`;
+      const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#14163a', light: '#ffffff' } });
+      ack(cb, { ok: true, url, svg, name: p.name });
     });
     // Organizer hand-off: a new GM link is issued and the old one stops working at once.
     socket.on('host:handoff', (_, cb) => {

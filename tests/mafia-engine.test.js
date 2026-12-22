@@ -344,11 +344,12 @@ test('reveal modes control what an elimination makes public', () => {
   }
 });
 
-test('blind views: host and display payloads contain no secret assignments', () => {
+test('blind views: host (when playing) and display payloads contain no secret assignments', () => {
   const G = game(8, { custom: { mafioso: 2, detective: 1, nurse: 1 } });
+  G.pub.mode = 'host_player';
   toNight(G);
   const ids = Object.keys(ROLES).join('|');
-  const strip = (v) => { const { deck, catalog, presets, config, deckPreview, guide, ...rest } = v; rest.log = rest.log.filter((l) => !l.text.startsWith('Roles are dealt')); return JSON.stringify(rest); };
+  const strip = (v) => { const { deck, catalog, presets, config, deckPreview, guide, ...rest } = v; for (const k of ['roles', 'acted']) { assert.ok(rest[k] == null, k); delete rest[k]; } rest.log = rest.log.filter((l) => !l.text.startsWith('Roles are dealt')); return JSON.stringify(rest); };
   for (const s of [strip(E.hostView(G)), strip(E.displayView(G))]) {
     assert.ok(!new RegExp(`"(${ids})"`, 'i').test(s), 'no role ids outside the public deck summary');
     assert.ok(!s.includes('"roles"') && !s.includes('"kill"') && !s.includes('"votes"') && !s.includes('"private"'));
@@ -359,6 +360,25 @@ test('blind views: host and display payloads contain no secret assignments', () 
   assert.equal(v.me.team, null);
   const m = byRole(G, 'mafioso');
   assert.deepEqual(E.playerView(G, m[0]).me.team.map((x) => x.id), [m[1]]);
+});
+
+test('a Game Master who does not play sees every role; teammates see only the side', () => {
+  const G = game(8, { custom: { godfather: 1, mafioso: 1, vixen: 1, detective: 1 } });
+  toNight(G);
+  const h = E.hostView(G);
+  assert.equal(Object.keys(h.roles).length, 8);
+  for (const p of G.pub.players) assert.equal(h.roles[p.id].id, G.sec.roles[p.id]);
+  assert.ok(h.acted && Object.keys(h.acted).length === 8);
+  for (const mode of ['host_player', 'organizer_only']) { G.pub.mode = mode; assert.equal(E.hostView(G).roles, null, mode); }
+  G.pub.mode = 'moderator_only';
+  const gang = [...byRole(G, 'godfather'), ...byRole(G, 'mafioso'), ...byRole(G, 'vixen')];
+  for (const id of gang) {
+    const v = E.playerView(G, id);
+    assert.equal(v.me.team.length, 2);
+    for (const t of v.me.team) { assert.equal(t.side, 'Mafia'); assert.equal(t.role, undefined); }
+    const s = JSON.stringify(v.me.team) + JSON.stringify(v.me.night || {});
+    assert.ok(!/Godfather|Vixen|Mafioso|leaderName/.test(s), 'no teammate role names leak');
+  }
 });
 
 test('game over reveals every role publicly', () => {

@@ -108,6 +108,7 @@ const q = {
   insertPlayer: db.prepare('INSERT INTO players (id, room_code, token, name, join_no, card_json, joined_at) VALUES (?, ?, ?, ?, ?, ?, ?)'),
   setCard: db.prepare('UPDATE players SET card_json = ? WHERE id = ?'),
   kick: db.prepare('UPDATE players SET kicked = 1 WHERE id = ?'),
+  setPlayerToken: db.prepare('UPDATE players SET token = ? WHERE id = ? AND room_code = ?'),
   marks: db.prepare('SELECT cell, name, photo, updated_at FROM marks WHERE player_id = ?'),
   roomMarks: db.prepare('SELECT m.player_id, m.cell, m.name, m.photo FROM marks m JOIN players p ON p.id = m.player_id WHERE p.room_code = ? AND p.kicked = 0'),
   upsertMark: db.prepare(`INSERT INTO marks (player_id, cell, name, photo, updated_at) VALUES (?, ?, ?, ?, ?)
@@ -336,7 +337,7 @@ for (const f of ['mountains-of-christmas', 'fredoka', 'inter', 'bungee', 'cormor
 }
 app.use(express.static(pub, { index: false, maxAge: '5m' }));
 // Other games share the room-code space, the QR route and the home-page join box.
-const mafia = require('./games/mafia/routes')({ app, io, db, express, QRCode, pub, otherCodeTaken: (c) => !!q.room.get(c), log: (m) => console.log(`[${new Date().toISOString()}] ${m}`) });
+const mafia = require('./games/mafia/routes')({ app, io, db, express, QRCode, pub, dataDir: DATA_DIR, otherCodeTaken: (c) => !!q.room.get(c), log: (m) => console.log(`[${new Date().toISOString()}] ${m}`) });
 const codeTaken = (c) => !!q.room.get(c) || mafia.exists(c);
 const page = (f) => (req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(pub, f)); };
 app.get('/', page('index.html'));
@@ -741,6 +742,22 @@ io.on('connection', (socket) => {
     io.to(`p:${p.id}`).emit('kicked');
     pushNow(r.code);
     ack(cb, { ok: true });
+  });
+  // Rejoin: a player who lost their seat on their phone (other browser, cleared data) gets a QR code from the host.
+  // The new link replaces the old one, so only whoever scans it gets the card back.
+  socket.on('host:rejoin', async ({ playerId, origin } = {}, cb) => {
+    const r = hostRoom(cb);
+    if (!r) return;
+    const p = q.player.get(String(playerId));
+    if (!p || p.room_code !== r.code || p.kicked) return fail(cb, 'No such player');
+    const token = rid(18);
+    q.setPlayerToken.run(token, p.id, r.code);
+    io.to(`p:${p.id}`).emit('moved');
+    for (const s of await io.in(`p:${p.id}`).fetchSockets()) { s.leave(`p:${p.id}`); s.data = {}; } // an old open page loses the seat
+    const base = /^https?:\/\/[\w.-]+(:\d+)?$/.test(String(origin || '')) ? origin : '';
+    const url = `${base}/join/${r.code}#t=${token}`;
+    const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+    ack(cb, { ok: true, url, svg, name: p.name });
   });
   socket.on('host:photos', ({ limit } = {}, cb) => {
     const r = hostRoom(cb);

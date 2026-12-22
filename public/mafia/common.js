@@ -10,7 +10,12 @@
   // Original fedora-and-coat silhouette (not taken from any game art).
   const SIL = '<svg viewBox="0 0 100 110" aria-hidden="true"><path d="M50 14c-9 0-15 3-17 12l-3 11c-5 1-11 3-11 6 0 4 16 6 31 6s31-2 31-6c0-3-6-5-11-6l-3-11c-2-9-8-12-17-12z"/><path d="M36 50c1 11 6 21 14 21s13-10 14-21z"/><path d="M8 110c2-22 15-33 30-37l12 13 12-13c15 4 28 15 30 37z"/></svg>';
   const initials = (n) => String(n || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  const portrait = (name, size) => `<span class="portrait" style="${size ? `--pz:${size}` : ''}" aria-hidden="true">${SIL}</span>`;
+  // Portrait: the player's own photo when they added one (temporary; deleted when the game ends), else the silhouette.
+  // Pass a player object ({ id, name, photo }) to get their photo; a plain name always draws the silhouette.
+  let photoAuth = null; // { code, qs } set by each screen: the big screen, the Game Master and players each prove access differently
+  const setPhotoAuth = (code, qs) => { photoAuth = qs ? { code, qs } : null; };
+  const photoSrc = (p) => (p && typeof p === 'object' && p.photo && photoAuth ? `/mafia/photo/${photoAuth.code}/${encodeURIComponent(p.id)}.jpg?${photoAuth.qs}&v=${p.photo}` : '');
+  const portrait = (p, size) => { const src = photoSrc(p); return `<span class="portrait${src ? ' has-photo' : ''}" style="${size ? `--pz:${size}` : ''}" aria-hidden="true">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : SIL}</span>`; };
 
   // Procedural skyline (seeded so every refresh draws the same city).
   function skyline(seed = 7) {
@@ -88,5 +93,5 @@
       <section class="g-${f}"><h4>${esc(factionLabel(f))}</h4><ul>${l.map((r) => `<li${r.id === mine ? ' class="mine"' : ''}>${r.art ? `<img src="${esc(r.art)}" alt="" loading="lazy">` : `<span class="noimg" aria-hidden="true">${r.faction === 'mafia' ? '♠' : '✦'}</span>`}<div><b>${esc(r.name)}${r.count > 1 ? ` <span class="ct">×${r.count}</span>` : ''}${r.id === mine ? ' <span class="you">you</span>' : ''}</b><span>${esc(r.summary)}</span></div></li>`).join('')}</ul></section>`).join('')}</div>`;
   }
 
-  window.Noir = { $, $$, esc, code, hashParam, portrait, sceneHTML, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, isCriminal, guideHTML, initials };
+  window.Noir = { $, $$, esc, code, hashParam, portrait, setPhotoAuth, photoSrc, sceneHTML, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, isCriminal, guideHTML, initials };
 })();

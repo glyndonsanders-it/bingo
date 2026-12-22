@@ -1,8 +1,16 @@
 // Player mobile. Receives only this player's own view (playerView) from the server.
 (function () {
-  const { $, $$, esc, code, portrait, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, isCriminal, guideHTML } = Noir;
+  const { $, $$, esc, code, portrait, setPhotoAuth, syncClock, remainingMs, fmt, toast, announce, connBanner, call, PHASE_LABEL, factionLabel, setGang, isCriminal, guideHTML } = Noir;
   let CODE = code();
   const tokenKey = () => 'mf:' + CODE;
+  // A rejoin link from the Game Master (…/play#t=TOKEN) puts this device back in that player's seat.
+  const handed = new URLSearchParams(location.hash.slice(1)).get('t');
+  if (handed && CODE) {
+    try { localStorage.setItem(tokenKey(), handed); } catch (e) {}
+    sessionStorage.setItem(tokenKey(), handed);
+    history.replaceState(null, '', location.pathname);
+  }
+  let pendingPhoto = null; // chosen on the join form, sent once the seat exists
   const socket = io('/mafia');
   connBanner(socket);
   let S = null, tab = 'action', lastPhase = '', lastHist = 0, picked = null, pickedPart = null;
@@ -23,6 +31,8 @@
     if (!r.ok) return ($('#jerr').textContent = r.error);
     try { localStorage.setItem(tokenKey(), r.token); } catch (err) { /* private mode: seat lasts this tab */ }
     sessionStorage.setItem(tokenKey(), r.token);
+    setPhotoAuth(CODE, 't=' + encodeURIComponent(r.token));
+    if (pendingPhoto) { uploadPhoto(pendingPhoto); pendingPhoto = null; }
     if (location.pathname !== `/room/${CODE}/play`) history.replaceState(null, '', `/room/${CODE}/play`);
     render(r.state);
   });
@@ -31,13 +41,14 @@
     const t = CODE && token();
     if (!t) return showJoin();
     socket.emit('player:resume', { code: CODE, token: t }, (r) => {
-      if (r && r.ok) return render(r.state);
+      if (r && r.ok) { setPhotoAuth(CODE, 't=' + encodeURIComponent(t)); return render(r.state); }
       try { localStorage.removeItem(tokenKey()); } catch (e) {}
-      showJoin(r && r.error === 'revoked' ? 'The host removed you from this room.' : '');
+      showJoin(r && r.error === 'revoked' ? 'The host removed you from this room.' : handed ? 'That rejoin code has already been replaced. Ask the Game Master for a new one.' : '');
     });
   }
   socket.on('connect', resume);
   socket.on('state', render);
+  socket.on('moved', () => { try { localStorage.removeItem(tokenKey()); } catch (e) {} sessionStorage.removeItem(tokenKey()); S = null; showJoin('Your seat moved to another device with a rejoin code from the Game Master.'); });
   socket.on('kicked', () => { try { localStorage.removeItem(tokenKey()); } catch (e) {} showJoin('The host removed you from this room.'); });
   socket.on('fx', (fx) => {
     if ((fx.type === 'dawn' || fx.type === 'verdict') && fx.victim && S && fx.victim.id === S.me.id) toast('You have been eliminated.', true);
@@ -106,7 +117,7 @@
   const state = (cls, icon, title, text) => `<div class="state ${cls}" role="status"><span class="ic" aria-hidden="true">${icon}</span><div><b>${esc(title)}</b>${text ? `<span class="muted">${esc(text)}</span>` : ''}</div></div>`;
   const P = (id) => S.players.find((p) => p.id === id) || { name: '?' };
   function targetGrid(ids, { selected, locked, note, part } = {}) {
-    return `<div class="targets" role="group">${ids.map((id) => `<button class="tgt" data-id="${esc(id)}" ${part ? `data-part="${part}"` : ''} aria-pressed="${selected === id}" ${locked ? 'disabled' : ''}>${portrait(P(id).name)}<span class="n">${esc(P(id).name)}${note && note[id] ? `<small>${esc(note[id])}</small>` : ''}</span></button>`).join('')}</div>`;
+    return `<div class="targets" role="group">${ids.map((id) => `<button class="tgt" data-id="${esc(id)}" ${part ? `data-part="${part}"` : ''} aria-pressed="${selected === id}" ${locked ? 'disabled' : ''}>${portrait(P(id))}<span class="n">${esc(P(id).name)}${note && note[id] ? `<small>${esc(note[id])}</small>` : ''}</span></button>`).join('')}</div>`;
   }
 
   function renderAction(s) {
@@ -163,6 +174,13 @@
     wireAction(s);
   }
 
+  // Your gang: every teammate is shown by side only ("Mafia"), never by their exact card.
+  function teamHTML(me, fam) {
+    if (!me.team || !me.team.length) return `<div class="team"><b>Your ${fam}</b><p class="muted small" style="margin:4px 0 0">You are the only member. You work alone.</p></div>`;
+    const side = esc(me.team[0].side || factionLabel(me.role.faction));
+    return `<div class="team"><b>Your ${fam} · ${me.team.length + 1} members</b><ul class="mates">${[{ name: me.name + ' (you)', alive: me.alive, side: me.team[0].side }, ...me.team].map((t) => `<li class="${t.alive ? '' : 'out'}">${portrait(t.id ? P(t.id) : P(me.id))}<span>${esc(t.name)}${t.alive ? '' : ' <small>out</small>'}</span><em>${side}</em></li>`).join('')}</ul><p class="muted small" style="margin:6px 0 0">Everyone here shows as ${side}. Their exact cards stay secret, even from you.</p></div>`;
+  }
+
   function nightHTML(s) {
     const n = s.me.night;
     if (!n) return state('wait', '☾', 'Night', 'Keep your eyes closed.');
@@ -173,11 +191,11 @@
       const team = k.teamPicks.map((t) => `${esc(t.name)}: ${t.pick ? esc(P(t.pick).name) : '…'}`).join(' · ');
       if (!k.allowed) {
         h += state('ok', '☾', `The ${fam} meets`, 'No kill on the first night. Silently find your teammates in the room.') +
-          (s.me.team && s.me.team.length ? `<div class="team">Your ${fam}: ${s.me.team.map((t) => `${esc(t.name)} (${esc(t.role)})`).join(', ')}</div>` : '<div class="team">You work alone.</div>');
+          teamHTML(s.me, fam);
       } else if (k.decided) {
-        h += state('ok', '🔒', `Target: ${P(k.decided).name}`, k.leaderName ? `${k.leaderName} has decided.` : `Your ${fam} agreed. The choice is locked.`);
+        h += state('ok', '🔒', `Target: ${P(k.decided).name}`, k.hasLeader ? 'Your boss has made the final call.' : `Your ${fam} agreed. The choice is locked.`);
       } else {
-        const rule = k.isLeader ? 'You lead: your pick is final for everyone.' : k.leaderName ? `${k.leaderName} leads and makes the final call. Suggest a target.` : 'Every living member must pick the same person. If you disagree, nobody is attacked.';
+        const rule = k.isLeader ? 'You lead: your pick is final for everyone.' : k.hasLeader ? 'Your boss (one of you, secretly) makes the final call. Suggest a target.' : 'Every living member must pick the same person. If you disagree, nobody is attacked.';
         h += state('wait', '☾', 'Choose your target', rule);
         if (team) h += `<div class="team">${fam === 'clan' ? 'Clan' : 'Family'} picks: ${team}</div>`;
         h += targetGrid(k.targets, { selected: pickedPart === 'kill' ? picked : k.pick, part: 'kill' });
@@ -251,7 +269,7 @@
     if (box.dataset.for === r.id + s.me.seenRole + (s.me.team || []).map((t) => t.alive).join()) return;
     box.dataset.for = r.id + s.me.seenRole + (s.me.team || []).map((t) => t.alive).join();
     const fam = r.faction === 'yakuza' ? 'clan' : 'family';
-    const team = s.me.team ? (s.me.team.length ? `<div class="team" style="margin-top:12px">Your ${fam}: ${s.me.team.map((t) => `${esc(t.name)} (${esc(t.role)})` + (t.alive ? '' : ' – out')).join(', ')}</div>` : `<div class="team" style="margin-top:12px">You are the only member of your ${fam}.</div>`) : '';
+    const team = s.me.team ? teamHTML(s.me, fam) : '';
     box.innerHTML = `
       <div class="cover" id="cover">
         <p class="eyebrow">Private</p>
@@ -301,8 +319,43 @@
   }
   setInterval(tick, 500);
 
+  // ── Photo (optional, temporary): resized on the phone, deleted from the server when the game ends ──
+  function shrink(file) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        const z = 360, k = Math.min(img.width, img.height), c = document.createElement('canvas');
+        c.width = c.height = z;
+        c.getContext('2d').drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, z, z);
+        URL.revokeObjectURL(img.src);
+        c.toBlob((b) => (b ? res(b) : rej(new Error('Could not read that photo.'))), 'image/jpeg', 0.82);
+      };
+      img.onerror = () => rej(new Error('Could not read that photo.'));
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  async function uploadPhoto(blob) {
+    try {
+      const r = await fetch('/api/mafia/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-player-token': token() || '' }, body: blob });
+      const j = await r.json().catch(() => ({}));
+      toast(r.ok ? 'Photo added. It is deleted when the game ends.' : j.error || 'Upload failed.', !r.ok);
+    } catch (e) { toast('Upload failed. Check your connection.', true); }
+  }
+  async function pick(input, after) {
+    const f = input.files && input.files[0];
+    input.value = '';
+    if (!f) return;
+    try { after(await shrink(f)); } catch (e) { toast(e.message, true); }
+  }
+  $('#jphoto').addEventListener('change', (e) => pick(e.target, (b) => {
+    pendingPhoto = b;
+    $('#jphotoPrev').innerHTML = `<img src="${URL.createObjectURL(b)}" alt="Your photo">`;
+    $('#jphotoLbl').textContent = 'Change photo';
+  }));
+  $('#gphoto').addEventListener('change', (e) => pick(e.target, uploadPhoto));
+
   $('#leave').onclick = async () => {
-    if (!(await confirmBox('Leave this seat?', 'This device forgets your seat. You can’t rejoin a game that has started.', 'Leave'))) return;
+    if (!(await confirmBox('Leave this seat?', 'This device forgets your seat. To get back into a started game you will need a rejoin QR code from the Game Master.', 'Leave'))) return;
     try { localStorage.removeItem(tokenKey()); } catch (e) {}
     sessionStorage.removeItem(tokenKey());
     location.href = '/';
