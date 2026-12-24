@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#07070b">
 <link rel="manifest" href="/mafia/manifest.webmanifest">
 <title>Party Console – pick a game</title>
-<meta name="description" content="Party games for a room full of phones: Human Bingo and Mafia. Host on a big screen, everyone joins with a code.">
+<meta name="description" content="Party games for a room full of phones: Human Bingo, Mafia and Word Heist. Host on a big screen, everyone joins with a code.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Party Console">
-<meta property="og:title" content="Party Console – Human Bingo and Mafia">
+<meta property="og:title" content="Party Console – Human Bingo, Mafia and Word Heist">
 <meta property="og:description" content="Party games for a room full of phones. Host on a big screen, everyone joins with a code.">
 <meta property="og:url" content="__ORIGIN__/">
 <meta property="og:image" content="__ORIGIN__/console/og.jpg">
@@ -95,6 +95,8 @@ body{margin:0;min-height:100vh;background:#07070b;color:var(--ink);font-family:I
 .t-bingo .grid i:nth-child(odd){background:#ffd93d}
 .t-mafia{background:center 20%/cover no-repeat #1a0b0d}
 .t-heist{background:radial-gradient(80% 80% at 30% 20%,#232b38,#0d1015)}
+.t-heist.img{background:#0d1015 url(/console/tile-heist.jpg) center/cover}
+.t-heist.img .ic{display:none}
 .t-heist .ic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:400 clamp(.62rem,1.1vw,.95rem)/1 Bungee,Inter,sans-serif}
 .t-heist .ic b{font-weight:400}.t-heist .ic b:first-child{color:#ff6b5e}.t-heist .ic b:nth-child(2){color:#1fc7b6}
 .t-heist .g{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:46%;margin-top:6px}
@@ -204,7 +206,7 @@ dialog ol b{color:var(--ink)}
   <div class="shelf" id="shelf" role="listbox" aria-label="Games" aria-orientation="horizontal">
     <button class="tile t-bingo img" role="option" data-game="bingo" aria-label="Human Bingo"><span class="ic"><span class="tag"></span><span class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></button>
     <button class="tile t-mafia" role="option" data-game="mafia" aria-label="Mafia" style="background-image:url(/mafia/cards/godfather.jpg)"><span class="ic"></span></button>
-    <button class="tile t-heist" role="option" data-game="heist" aria-label="Word Heist"><span class="ic"><b>WORD</b><b>HEIST</b><span class="g"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></button>
+    <button class="tile t-heist img" role="option" data-game="heist" aria-label="Word Heist"><span class="ic"><b>WORD</b><b>HEIST</b><span class="g"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></button>
     <div class="tile soon" aria-hidden="true" title="More games coming soon">+</div>
   </div>
   <div class="label" id="label" aria-live="polite"></div>
