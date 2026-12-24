@@ -337,8 +337,9 @@ for (const f of ['mountains-of-christmas', 'fredoka', 'inter', 'bungee', 'cormor
 }
 app.use(express.static(pub, { index: false, maxAge: '5m' }));
 // Other games share the room-code space, the QR route and the home-page join box.
-const mafia = require('./games/mafia/routes')({ app, io, db, express, QRCode, pub, dataDir: DATA_DIR, otherCodeTaken: (c) => !!q.room.get(c), log: (m) => console.log(`[${new Date().toISOString()}] ${m}`) });
-const codeTaken = (c) => !!q.room.get(c) || mafia.exists(c);
+const mafia = require('./games/mafia/routes')({ app, io, db, express, QRCode, pub, dataDir: DATA_DIR, otherCodeTaken: (c) => !!q.room.get(c) || heist.exists(c), log: (m) => console.log(`[${new Date().toISOString()}] ${m}`) });
+const heist = require('./games/heist/routes')({ app, io, db, express, pub, otherCodeTaken: (c) => !!q.room.get(c) || mafia.exists(c), log: (m) => console.log(`[${new Date().toISOString()}] ${m}`) });
+const codeTaken = (c) => !!q.room.get(c) || mafia.exists(c) || heist.exists(c);
 const page = (f) => (req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(pub, f)); };
 let homeHtml = null;
 app.get('/', (req, res) => {
@@ -347,12 +348,12 @@ app.get('/', (req, res) => {
   res.set('Cache-Control', 'no-cache').type('html').send(homeHtml.replaceAll('__ORIGIN__', origin));
 });
 app.get(['/host', '/host/:code'], page('host.html'));
-app.get('/join/:code', (req, res, next) => (mafia.exists(req.params.code) ? res.redirect(mafia.lookup(req.params.code).url) : next()));
+app.get('/join/:code', (req, res, next) => { const o = mafia.lookup(req.params.code) || heist.lookup(req.params.code); return o ? res.redirect(o.url) : next(); });
 app.get(['/join', '/join/:code'], page('play.html'));
 app.get('/api/lookup/:code', (req, res) => {
   const code = normCode(req.params.code);
   if (q.room.get(code)) return res.json({ game: 'bingo', url: `/join/${code}` });
-  const m = mafia.lookup(code);
+  const m = mafia.lookup(code) || heist.lookup(code);
   if (m) return res.json(m);
   res.status(404).json({ error: 'No room with that code' });
 });
@@ -528,7 +529,7 @@ app.get('/photo/:code/:pid/:cell.jpg', (req, res) => {
 
 app.get('/qr/:code.svg', async (req, res) => {
   const code = normCode(req.params.code);
-  const target = q.room.get(code) ? `/join/${code}` : mafia.qrUrl(code);
+  const target = q.room.get(code) ? `/join/${code}` : mafia.qrUrl(code) || heist.qrUrl(code);
   if (!target) return res.sendStatus(404);
   const url = `${req.protocol}://${req.get('host')}${target}`;
   res.type('image/svg+xml').set('Cache-Control', 'public, max-age=3600');

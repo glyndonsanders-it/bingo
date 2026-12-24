@@ -1,11 +1,24 @@
-# Party Console: Human Bingo and Mafia
+# Party Console: Human Bingo, Mafia and Word Heist
 
-The home page (`/`) is a console-style game picker. Use ← → or a game controller to choose a game, then **Host** it or **Join with code**. One join box works for every game: the server knows which game a code belongs to. "My rooms" lists the rooms you host on this device, in both games. Every game shares the room-code space, the QR codes and the big-screen idea: phones play, and the TV shows what everyone should see.
+The home page (`/`) is a console-style game picker. Use ← → or a game controller to choose a game, then **Host** it or **Join with code**. One join box works for every game: the server knows which game a code belongs to. "My rooms" lists the rooms you host on this device, in every game. Every game shares the room-code space, the QR codes and the big-screen idea: phones play, and the TV shows what everyone should see.
 
 | Game | Host | Phones | Big screen |
 |---|---|---|---|
 | Human Bingo | `/host` | `/join/CODE` | `/screen/CODE#d=…` |
 | Mafia | `/mafia/new` → `/room/CODE/host#k=…` | `/room/CODE/play` (the QR's `/join/CODE` redirects there) | `/room/CODE/display#d=…` |
+| Word Heist | `/heist/new` → `/heist/CODE/host#k=…` (the host page is the big screen) | `/heist/CODE/play` (the QR's `/join/CODE` redirects there) | same as host |
+
+## Word Heist
+
+An original team word game for 4–40 players. Two crews (Coral and Teal) race to crack their own boxes on a 5×5 board of words.
+
+- **Setup:** players pick a crew on their phone; one per crew volunteers as **Planner** (or the host picks, or one is chosen automatically, rotating each game). The host can move or remove players and shuffle the crews.
+- **Planners** see the key on their phone: 9 boxes for the starting crew, 8 for the other, 7 empty, 1 alarm. They give a **one-word clue and a number** (0–9 or ∞). Clues that are on the board, or contain a board word, are refused.
+- **The crew** taps a word (everyone sees who picked what, on the TV too) and opens it. Their own box: keep going, up to the number plus one. Empty or rival box: the turn passes. **Alarm:** the crew loses at once. First crew to open all its boxes wins.
+- **Options:** word pack (Everyday, Party night, both, or your own list of 25+ words), turn timer (off, 1–4 minutes), running score across games.
+- **Secrets:** the key is sent only to the two Planners while a game runs. The host page goes on the TV, so it never receives the key. Everyone sees the full board when the game ends.
+
+Tests: `node --test tests/heist-engine.test.js` and `BASE=http://localhost:3000 node tests/heist-e2e.js`.
 
 ## Mafia
 

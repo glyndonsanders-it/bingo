@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1015">
+<title>Word Heist</title>
+<link rel="stylesheet" href="/heist/heist.css">
+<style>
+body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.wrap{max-width:720px;margin:0 auto;padding:14px 14px 20px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.top .brand{font-size:1.25rem}
+.top .sp{flex:1}
+.me{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,var(--crew,#888) 18%,var(--panel));border:2px solid color-mix(in srgb,var(--crew,#888) 60%,transparent);margin-bottom:12px}
+.me .role{font:400 1.05rem/1 Bungee,Inter,sans-serif;color:var(--crew,var(--ink))}
+.me .sp{flex:1}
+.state{font-weight:700;margin:0 0 12px;font-size:1.05rem}
+.state b{color:var(--crew)}
+.crewpick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.crewbtn{border:2px solid var(--crew);background:color-mix(in srgb,var(--crew) 12%,var(--panel));color:var(--ink);border-radius:18px;padding:16px 12px;text-align:left;cursor:pointer;font:inherit;min-height:120px}
+.crewbtn h3{font:400 1.2rem/1 Bungee,Inter,sans-serif;color:var(--crew);margin-bottom:8px}
+.crewbtn.on{background:var(--crew);color:#111}.crewbtn.on h3{color:#111}
+.crewbtn small{display:block;line-height:1.35}
+.howto{margin:14px 0 0;padding-left:1.2em;color:var(--muted);line-height:1.5}
+.howto b{color:var(--ink)}
+.pboard{--gap:6px;--ch:58px;--fs:clamp(.64rem,2.9vw,.9rem)}
+.pboard .card{padding:8px 1px 12px;border-radius:10px}
+.pboard .card .w{padding:0 1px}
+.pboard .card.l7 .w{font-size:.88em}.pboard .card.l8 .w{font-size:.76em}.pboard .card.l10 .w{font-size:.63em}
+.pboard .card::after{width:6px;height:6px;right:5px;top:5px}
+.clueform{display:grid;gap:10px;margin-bottom:14px}
+.nums{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.nums button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);font:800 1.05rem Inter,sans-serif;cursor:pointer}
+.nums button[aria-pressed=true]{background:var(--crew);color:#111;border-color:transparent}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(0deg,var(--bg) 70%,transparent);display:flex;gap:10px;justify-content:center;z-index:5}
+.dock .btn{flex:1;max-width:340px;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 0;font-size:.78rem;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+.big-msg{text-align:center;padding:22px 10px}
+.big-msg h2{font:400 1.8rem/1.1 Bungee,Inter,sans-serif;color:var(--crew,var(--gold));margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><h1 class="brand"><span class="c">WORD</span> <span class="t">HEIST</span></h1><span class="sp"></span><span class="muted small" id="roomTxt"></span></header>
+
+  <form id="joinForm" class="panel" hidden>
+    <h2 style="margin-bottom:6px">Join the heist</h2>
+    <p class="muted small" style="margin:0 0 14px">Room <b id="joinCode"></b></p>
+    <div class="field"><label for="name">Your name</label><input id="name" maxlength="20" autocomplete="nickname" required></div>
+    <button class="btn pri big" style="width:100%" id="joinBtn">Join</button>
+  </form>
+
+  <main id="app" hidden>
+    <div class="me" id="me"></div>
+    <section id="lobby" hidden>
+      <p class="state" id="lobbyMsg"></p>
+      <div class="crewpick">
+        <button class="crewbtn t-coral" data-team="coral"><h3>Coral crew</h3><small id="mCoral"></small></button>
+        <button class="crewbtn t-teal" data-team="teal"><h3>Teal crew</h3><small id="mTeal"></small></button>
+      </div>
+      <button class="btn" id="plannerBtn" style="width:100%" hidden></button>
+      <ol class="howto">
+        <li><b>Planners</b> see which boxes belong to their crew and give a one-word clue with a number, like “OCEAN 2”.</li>
+        <li><b>The crew</b> taps the words that fit and opens them one at a time.</li>
+        <li>Open your crew’s box and keep going. An <b>empty box</b> or the <b>other crew’s</b> ends your turn.</li>
+        <li>Never open the <b>alarm</b>: that loses the game on the spot.</li>
+      </ol>
+    </section>
+    <section id="play" hidden>
+      <p class="state" id="playMsg"></p>
+      <form class="clueform" id="clueForm" hidden>
+        <input id="clueWord" maxlength="24" placeholder="One-word clue" autocomplete="off" autocapitalize="characters" aria-label="Clue word">
+        <div class="nums" id="nums" role="group" aria-label="How many words"></div>
+      </form>
+      <div class="board pboard" id="board"></div>
+      <div class="legend" id="legend" hidden><span><i style="background:#ff8b7f"></i>Coral</span><span><i style="background:#5fdccf"></i>Teal</span><span><i style="background:#d9cfb8"></i>Empty</span><span><i style="background:#3d1316"></i>Alarm</span></div>
+    </section>
+  </main>
+</div>
+<div class="dock" id="dock" hidden></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/heist/common.js"></script>
+<script src="/heist/play.js"></script>
+</body>
+</html>

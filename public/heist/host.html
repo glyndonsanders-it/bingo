@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1015">
+<title>Word Heist – host</title>
+<link rel="stylesheet" href="/heist/heist.css">
+<style>
+.wrap{max-width:1500px;margin:0 auto;padding:18px clamp(16px,3vw,40px) 28px}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.top .brand{font-size:clamp(1.4rem,2.6vw,2rem)}
+.top .sp{flex:1}
+.codebox{font-weight:700}.codebox b{font:400 1.3rem/1 Bungee,Inter,sans-serif;color:var(--gold);letter-spacing:.08em}
+/* setup */
+.setup{max-width:560px;margin:6vh auto}
+.setup h1{font-size:clamp(2rem,5vw,3rem);margin-bottom:6px}
+/* lobby */
+.lobby{display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:22px;align-items:start}
+.joinp{text-align:center}
+.joinp img{width:100%;max-width:280px;background:#fff;border-radius:16px;padding:10px}
+.joinp .code{font:400 clamp(2.4rem,5vw,3.6rem)/1 Bungee,Inter,sans-serif;color:var(--gold);letter-spacing:.1em;margin:10px 0 4px}
+.crews{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.crew{border-radius:20px;padding:16px;background:color-mix(in srgb,var(--crew) 10%,var(--panel));border:2px solid color-mix(in srgb,var(--crew) 55%,transparent)}
+.crew h2{font:400 1.5rem/1 Bungee,Inter,sans-serif;color:var(--crew);margin-bottom:12px;display:flex;align-items:center;gap:10px}
+.crew h2 small{font:600 .85rem Inter,sans-serif;color:var(--muted)}
+.plist{display:grid;gap:6px}
+.prow{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:rgba(0,0,0,.25)}
+.prow .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .tag{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;background:var(--crew);color:#111;border-radius:6px;padding:3px 7px}
+.prow .off{width:8px;height:8px;border-radius:50%;background:#555}
+.prow .on{width:8px;height:8px;border-radius:50%;background:#3ddc97}
+.prow .x{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:.8rem;padding:4px 6px;border-radius:8px}
+.prow .x:hover{background:rgba(255,255,255,.1);color:var(--ink)}
+.unassigned{margin-top:16px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
+/* game */
+.hud{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;margin-bottom:16px}
+.hud .clue{min-height:64px}
+.status{font:600 clamp(1rem,1.8vw,1.35rem)/1.3 Inter,sans-serif;color:var(--muted)}
+.status b{color:var(--crew)}
+.timer{font:400 1.4rem/1 Bungee,Inter,sans-serif;color:var(--gold);min-width:3.5em;text-align:center}
+.timer.low{color:var(--coral)}
+.gboard{--gap:clamp(8px,1vw,14px);--ch:clamp(64px,12.5vh,140px);--fs:clamp(.95rem,1.7vw,1.6rem)}
+.gboard .who{font-size:clamp(.7rem,1vw,.95rem);bottom:5px}
+.over .gboard{--ch:clamp(56px,10vh,120px)}
+.rules{margin-top:22px}.rules ol{margin:0;padding-left:1.2em;display:grid;gap:8px;color:var(--muted);font-size:1.05rem;line-height:1.45}.rules b{color:var(--ink)}
+.foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.foot .sp{flex:1}
+.loglist{display:flex;gap:8px;flex-wrap:wrap}
+.banner{text-align:center;margin-bottom:16px}
+.banner h2{font:400 clamp(2rem,5vw,3.6rem)/1 Bungee,Inter,sans-serif;color:var(--crew)}
+.banner p{margin:8px 0 0;font-size:1.15rem}
+.alarm-fx{position:fixed;inset:0;z-index:40;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(179,38,30,.0) 0 40px,rgba(179,38,30,.35) 40px 80px);animation:siren 1.6s ease forwards}
+@keyframes siren{0%,30%,60%{opacity:1}15%,45%{opacity:.2}100%{opacity:0}}
+@media (max-width:860px){.lobby{grid-template-columns:1fr}.crews{grid-template-columns:1fr}.hud{grid-template-columns:1fr 1fr}.hud .clue{grid-column:1/-1;order:3}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a href="/" class="btn ghost sm" aria-label="Back to the Party Console">← Console</a>
+    <h1 class="brand"><span class="c">WORD</span> <span class="t">HEIST</span></h1>
+    <span class="sp"></span>
+    <span class="codebox" id="codeTop" hidden>Room <b id="codeTxt"></b></span>
+    <button class="btn sm" id="fsBtn" hidden>Full screen</button>
+  </header>
+
+  <!-- New room -->
+  <main class="setup panel" id="setup" hidden>
+    <h1 class="brand">Host Word Heist</h1>
+    <p class="muted">Two crews race to crack their vault boxes. Each crew’s Planner sees which words are theirs and gives one-word clues. Put this page on the TV; everyone plays on their phone.</p>
+    <form id="setupForm">
+      <div class="field"><label for="title">Room name (optional)</label><input id="title" maxlength="40" placeholder="Friday games night"></div>
+      <div class="field"><label for="pack">Words</label><select id="pack"><option value="everyday">Everyday</option><option value="party">Party night</option><option value="mix">Mix of both</option><option value="custom">Your own words…</option></select></div>
+      <div class="field" id="customField" hidden><label for="custom">Your words (at least 25, one per line or separated by commas)</label><textarea id="custom" rows="6" placeholder="youth camp, worship, guitar, …"></textarea><small class="muted" id="customCount"></small></div>
+      <div class="field"><label for="timer">Turn timer</label><select id="timer"><option value="0">No timer</option><option value="60">1 minute</option><option value="90">1½ minutes</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="240">4 minutes</option></select></div>
+      <button class="btn pri big" id="createBtn" type="submit">Create room</button>
+      <p class="toast bad" id="setupErr" hidden></p>
+    </form>
+  </main>
+
+  <main id="bad" class="setup panel" hidden><h2>This host link isn’t valid</h2><p class="muted">Open the room from the device you created it on, or start a new one.</p><a class="btn pri" href="/heist/new">New room</a></main>
+
+  <!-- Lobby -->
+  <main id="lobby" hidden>
+    <div class="lobby">
+      <section class="panel joinp">
+        <h2>Join on your phone</h2>
+        <img id="qr" alt="QR code to join this room">
+        <div class="code" id="codeBig"></div>
+        <p class="muted small">or open <b id="joinUrl"></b> and type the code</p>
+      </section>
+      <section>
+        <div class="crews">
+          <div class="crew t-coral"><h2>Coral crew <small id="nCoral"></small></h2><div class="plist" id="pCoral"></div></div>
+          <div class="crew t-teal"><h2>Teal crew <small id="nTeal"></small></h2><div class="plist" id="pTeal"></div></div>
+        </div>
+        <div class="unassigned" id="unBox"><h3 class="small muted" style="margin-bottom:8px">Still choosing a crew</h3><div class="loglist" id="pNone"></div></div>
+        <div class="controls">
+          <button class="btn pri big" id="startBtn">Start the heist</button>
+          <button class="btn" id="shuffleBtn">Shuffle crews</button>
+          <button class="btn ghost" id="settingsBtn">Settings</button>
+          <span class="muted small" id="startHint"></span>
+        </div>
+        <div class="panel rules"><h3 style="margin-bottom:10px">How it works</h3><ol>
+          <li>Pick a crew on your phone. One person per crew is the <b>Planner</b>; only Planners see which boxes belong to whom.</li>
+          <li>The Planner gives <b>one word and a number</b>, like “OCEAN 2”. No words from the board, no hints with hands or faces.</li>
+          <li>The crew taps a word and opens it. <b>Your box</b>: keep going (up to the number plus one). <b>Empty</b> or <b>the other crew’s</b>: the turn passes.</li>
+          <li>Crack all your boxes first to win. Open the <b>alarm</b> and your crew loses on the spot.</li>
+        </ol></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Game -->
+  <main id="game" hidden>
+    <div class="banner" id="banner" hidden><h2 id="winTitle"></h2><p id="winReason" class="muted"></p></div>
+    <div class="hud">
+      <div class="score t-coral" id="sCoral"><span class="n" id="rCoral">9</span><span class="l">Coral crew<br>boxes left</span></div>
+      <div class="clue" id="clue"></div>
+      <div class="score t-teal" id="sTeal"><span class="l" style="text-align:right">Teal crew<br>boxes left</span><span class="n" id="rTeal">8</span></div>
+    </div>
+    <div class="board gboard" id="board"></div>
+    <div class="foot">
+      <span class="timer" id="timer"></span>
+      <div class="loglist" id="log"></div>
+      <span class="sp"></span>
+      <button class="btn sm" id="passBtn">Pass the turn</button>
+      <button class="btn sm ghost" id="endBtn">End game</button>
+      <button class="btn pri" id="againBtn" hidden>Play again</button>
+      <button class="btn" id="lobbyBtn" hidden>Change crews</button>
+    </div>
+  </main>
+</div>
+
+<dialog id="setDlg" class="panel" style="max-width:520px;width:calc(100% - 32px);color:var(--ink)">
+  <h2 style="margin-bottom:14px">Settings</h2>
+  <div class="field"><label for="sTitle">Room name</label><input id="sTitle" maxlength="40"></div>
+  <div class="field"><label for="sPack">Words</label><select id="sPack"><option value="everyday">Everyday</option><option value="party">Party night</option><option value="mix">Mix of both</option><option value="custom">Your own words…</option></select></div>
+  <div class="field" id="sCustomField"><label for="sCustom">Your words</label><textarea id="sCustom" rows="5"></textarea></div>
+  <div class="field"><label for="sTimer">Turn timer</label><select id="sTimer"><option value="0">No timer</option><option value="60">1 minute</option><option value="90">1½ minutes</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="240">4 minutes</option></select></div>
+  <div class="controls"><button class="btn pri" id="sSave">Save</button><button class="btn ghost" id="sCancel">Cancel</button></div>
+</dialog>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/heist/common.js"></script>
+<script src="/heist/host.js"></script>
+</body>
+</html>

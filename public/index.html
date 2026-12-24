@@ -21,6 +21,7 @@
 @font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url(/fonts/inter/inter-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url(/fonts/inter/inter-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:'Inter';font-weight:700;font-display:swap;src:url(/fonts/inter/inter-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Bungee';font-weight:400;font-display:swap;src:url(/fonts/bungee/bungee-latin-400-normal.woff2) format('woff2')}
 @font-face{font-family:'Caveat';font-weight:700;font-display:swap;src:url(/fonts/caveat/caveat-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:'Cormorant Garamond';font-weight:700;font-display:swap;src:url(/fonts/cormorant-garamond/cormorant-garamond-latin-700-normal.woff2) format('woff2')}
 /* A console-style home: the selected game's art fills the screen, the shelf of games sits on top,
@@ -51,6 +52,12 @@ body{margin:0;min-height:100vh;background:#07070b;color:var(--ink);font-family:I
 .h-mafia .moon{position:absolute;right:16%;top:12%;width:min(16vw,220px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 40%,#f6ead0,#c9b48c 60%,#8d7a5c);box-shadow:0 0 90px rgba(246,234,208,.35)}
 .h-mafia .card{position:absolute;right:6%;top:4%;height:96%;aspect-ratio:3/4;background:center 20%/cover no-repeat;-webkit-mask-image:radial-gradient(62% 56% at 50% 38%,#000 50%,transparent 100%);mask-image:radial-gradient(62% 56% at 50% 38%,#000 50%,transparent 100%);opacity:.95}
 .h-mafia .rain{position:absolute;inset:0;background:repeating-linear-gradient(105deg,transparent 0 22px,rgba(242,232,213,.05) 22px 23px)}
+.h-heist{background:radial-gradient(70% 80% at 75% 35%,#1f2a3a,#0d1015 70%)}
+.h-heist .vault{position:absolute;right:4%;top:15%;width:min(44vw,760px);display:grid;grid-template-columns:repeat(5,1fr);gap:min(1.2vw,16px);transform:perspective(1200px) rotateY(-14deg) rotateX(6deg)}
+.h-heist .vault span{aspect-ratio:1.5;border-radius:12px;display:grid;place-items:center;background:linear-gradient(180deg,#eee7d6,#d9cfb8);color:#1b1a17;font:800 clamp(.5rem,1vw,1rem)/1 Inter,sans-serif;text-transform:uppercase;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),0 8px 20px rgba(0,0,0,.5)}
+.h-heist .vault span.c{background:linear-gradient(180deg,#ff6b5e,#c9473c);color:#160403}
+.h-heist .vault span.t{background:linear-gradient(180deg,#1fc7b6,#12968a);color:#02201c}
+.h-heist .vault span.a{background:repeating-linear-gradient(135deg,#120506 0 10px,#b3261e 10px 20px);color:#fff}
 /* A real photo, when present, replaces the fallback art */
 .hero.photo>*{display:none}
 .hero.photo{background-color:#07070b;background-size:cover;background-position:right center;background-repeat:no-repeat}
@@ -87,6 +94,11 @@ body{margin:0;min-height:100vh;background:#07070b;color:var(--ink);font-family:I
 .t-bingo .grid i{aspect-ratio:1;background:#fff;border-radius:2px}
 .t-bingo .grid i:nth-child(odd){background:#ffd93d}
 .t-mafia{background:center 20%/cover no-repeat #1a0b0d}
+.t-heist{background:radial-gradient(80% 80% at 30% 20%,#232b38,#0d1015)}
+.t-heist .ic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:400 clamp(.62rem,1.1vw,.95rem)/1 Bungee,Inter,sans-serif}
+.t-heist .ic b{font-weight:400}.t-heist .ic b:first-child{color:#ff6b5e}.t-heist .ic b:nth-child(2){color:#1fc7b6}
+.t-heist .g{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:46%;margin-top:6px}
+.t-heist .g i{aspect-ratio:1;border-radius:2px;background:#e6dcc6}.t-heist .g i:nth-child(1),.t-heist .g i:nth-child(5){background:#ff6b5e}.t-heist .g i:nth-child(3),.t-heist .g i:nth-child(8){background:#1fc7b6}.t-heist .g i:nth-child(9){background:#2a0e10}
 .t-mafia .ic{background:linear-gradient(0deg,rgba(9,8,7,.85),transparent 55%)}
 .t-mafia .ic::after{content:"M";position:absolute;left:0;right:0;bottom:8%;text-align:center;font:700 1.6rem/1 'Cormorant Garamond',Georgia,serif;color:#e6c47a;letter-spacing:.1em}
 
@@ -97,6 +109,9 @@ body{margin:0;min-height:100vh;background:#07070b;color:var(--ink);font-family:I
 .logo-bingo b{display:block;background:#d62839;color:#fff;text-align:center;font-size:clamp(.85rem,1.4vw,1.1rem);padding:.45em 1em;letter-spacing:.02em}
 .logo-bingo i{display:block;font:700 clamp(3rem,7vw,6rem)/1 Caveat,cursive;font-style:normal;color:#14163a;padding:.08em .35em .18em}
 .logo-mafia{font:700 clamp(3.4rem,9vw,8rem)/.9 'Cormorant Garamond',Georgia,serif;letter-spacing:.16em;color:#e6c47a;text-shadow:0 4px 30px rgba(0,0,0,.8)}
+.logo-heist{font:400 clamp(2.4rem,5.4vw,5rem)/.95 Bungee,Inter,sans-serif;letter-spacing:.02em;white-space:nowrap}
+.logo-heist span:first-child{color:#ff6b5e}.logo-heist span:nth-child(2){color:#1fc7b6}
+.logo-heist small{display:block;font:600 clamp(.8rem,1.3vw,1rem)/1 Inter,sans-serif;letter-spacing:.4em;color:#f3f1ea;margin-top:14px;padding-left:.2em}
 .logo-mafia small{display:block;font:600 clamp(.8rem,1.3vw,1rem)/1 Inter,sans-serif;letter-spacing:.5em;color:#f2e8d5;margin-top:14px;padding-left:.3em}
 .blurb{font-size:clamp(1rem,1.5vw,1.2rem);line-height:1.5;color:var(--muted);margin:10px 0 14px;max-width:36em;text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
@@ -129,6 +144,7 @@ body{margin:0;min-height:100vh;background:#07070b;color:var(--ink);font-family:I
   .bg::after{background:linear-gradient(0deg,rgba(5,5,9,1) 0%,rgba(5,5,9,.9) 45%,rgba(5,5,9,.2) 75%,rgba(5,5,9,.5) 100%)}
   .hero.photo{background-position:78% center;background-size:auto 62vh;background-repeat:no-repeat;background-color:#07070b}
   .h-bingo .art{display:none}
+  .h-heist .vault{right:-30%;top:12%;width:110vw;opacity:.35}
   .h-mafia .card{right:-12%;height:58%;top:14%;opacity:.55}
   .status .tabs span{display:none}
   .label{display:none}
@@ -156,6 +172,7 @@ dialog ol b{color:var(--ink)}
   .feature{padding-top:12px;padding-bottom:12px}
   .logo-mafia{font-size:clamp(3rem,12vh,6rem)}
   .logo-mafia small{margin-top:8px}
+  .logo-heist{font-size:clamp(2.2rem,9vh,4.4rem)}
   .logo-bingo i{font-size:clamp(2.6rem,10vh,5rem)}
   .blurb{margin:12px 0 10px}
   .chips{margin-bottom:14px}
@@ -171,6 +188,7 @@ dialog ol b{color:var(--ink)}
 <body>
 <div class="bg" aria-hidden="true">
   <div class="hero h-bingo" data-hero="bingo"><div class="confetti"></div><div class="art"><div class="tag"><b>Hello, we're playing</b><i>Find Someone Who…</i></div><div class="grid"><span class="x"></span><span></span><span class="x"></span><span></span><span class="x"></span><span></span><span class="x"></span><span></span><span class="x"></span></div></div></div>
+  <div class="hero h-heist" data-hero="heist"><div class="vault"><span class="">anchor</span><span class="c">ocean</span><span class="">violin</span><span class="t">comet</span><span class="">lemon</span><span class="t">bridge</span><span class="">candle</span><span class="c">whale</span><span class="">tiger</span><span class="c">harbor</span><span class="">ghost</span><span class="">pilot</span><span class="a">torch</span><span class="t">rocket</span><span class="">maze</span><span class="c">shell</span><span class="">crown</span><span class="t">laser</span><span class="">honey</span><span class="t">satellite</span></div></div>
   <div class="hero h-mafia" data-hero="mafia"><div class="moon"></div><div class="card" style="background-image:url(/mafia/cards/godfather.jpg)"></div><div class="rain"></div></div>
 </div>
 
@@ -186,6 +204,7 @@ dialog ol b{color:var(--ink)}
   <div class="shelf" id="shelf" role="listbox" aria-label="Games" aria-orientation="horizontal">
     <button class="tile t-bingo img" role="option" data-game="bingo" aria-label="Human Bingo"><span class="ic"><span class="tag"></span><span class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></button>
     <button class="tile t-mafia" role="option" data-game="mafia" aria-label="Mafia" style="background-image:url(/mafia/cards/godfather.jpg)"><span class="ic"></span></button>
+    <button class="tile t-heist" role="option" data-game="heist" aria-label="Word Heist"><span class="ic"><b>WORD</b><b>HEIST</b><span class="g"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></button>
     <div class="tile soon" aria-hidden="true" title="More games coming soon">+</div>
   </div>
   <div class="label" id="label" aria-live="polite"></div>
@@ -226,6 +245,14 @@ const GAMES = {
     chips: ['Up to 600 players', '6 party themes', 'Live photo wall', 'Printable cards'],
     host: '/host', hostLabel: 'Host Human Bingo',
     how: ['<b>Host</b> opens a room on a laptop and puts the big screen on a TV or projector.', '<b>Players</b> scan the QR code and get their own card on their phone.', '<b>Mingle</b> and find someone who matches each square. Add their name and a photo.', '<b>Complete a line</b> to call Bingo. The host checks the card and the big screen celebrates.'],
+  },
+  heist: {
+    name: 'Word Heist', accent: '#1fc7b6',
+    logo: '<div class="logo logo-heist"><span>WORD</span> <span>HEIST</span><small>CORAL CREW VS. TEAL CREW</small></div>',
+    blurb: 'A team word game for the big screen. Each crew’s Planner gives one-word clues; the crew cracks their vault boxes on their phones. Avoid the alarm!',
+    chips: ['4–40 players', '2 crews', 'Your own word lists', 'Optional turn timer'],
+    host: '/heist/new', hostLabel: 'Host Word Heist',
+    how: ['<b>Everyone</b> joins on their phone and picks the Coral or Teal crew. One person per crew is the <b>Planner</b>.', '<b>Planners</b> see which of the 25 words belong to their crew and give a one-word clue with a number, like “OCEAN 2”.', '<b>The crew</b> taps words that fit and opens them one by one. An empty box or the other crew’s box ends the turn.', '<b>Crack all your boxes first</b> to win. Open the <b>alarm</b> and your crew loses on the spot.'],
   },
   mafia: {
     name: 'Mafia', accent: '#e6c47a',
@@ -307,6 +334,7 @@ $('#jf').addEventListener('submit', async (e) => {
 function rooms() {
   const out = [];
   try { JSON.parse(localStorage.getItem('hb2:rooms') || '[]').forEach((r) => out.push({ href: `/host/${r.code}#k=${r.key}`, code: r.code, title: r.title || 'Room', game: 'Human Bingo' })); } catch (e) {}
+  try { JSON.parse(localStorage.getItem('wh:rooms') || '[]').forEach((r) => out.push({ href: `/heist/${r.code}/host#k=${r.key}`, code: r.code, title: r.title || 'Room', game: 'Word Heist' })); } catch (e) {}
   try { JSON.parse(localStorage.getItem('mf:rooms') || '[]').forEach((r) => out.push({ href: `/room/${r.code}/host#k=${r.key}`, code: r.code, title: r.title || 'Room', game: 'Mafia' })); } catch (e) {}
   return out;
 }
